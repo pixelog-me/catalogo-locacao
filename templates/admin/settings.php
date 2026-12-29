@@ -27,6 +27,14 @@
 			<div class="clva-switch-row"><div><strong id="clva-notify-label">Avisar a loja a cada novo agendamento</strong><small>Chega com os dados da cliente e as peças escolhidas. O envio usa o WP Mail SMTP.</small></div><input class="clva-switch" type="checkbox" name="notify" value="1" aria-labelledby="clva-notify-label" <?php checked( $s['notify'] ); ?>></div>
 			<div class="clva-switch-row"><div><strong id="clva-client-label">Enviar e-mails para a cliente</strong><small>Pedido recebido, visita confirmada e visita cancelada. Só quando ela informa o e-mail no agendamento.</small></div><input class="clva-switch" type="checkbox" name="notify_client" value="1" aria-labelledby="clva-client-label" <?php checked( $s['notify_client'] ); ?>></div>
 		</section>
+		<section class="clva-panel">
+			<div class="clva-panel-heading"><div><h2>Reservas</h2><p>Dias em que a peça fica bloqueada além da data do evento.</p></div></div>
+			<div class="clva-field-grid">
+				<div class="clva-field"><label for="clva-rental-before">Dias antes</label><input required type="number" min="0" max="60" step="1" id="clva-rental-before" name="rental_before" value="<?php echo esc_attr( $s['rental_before'] ); ?>"><p class="clva-help">Ajustes e retirada.</p></div>
+				<div class="clva-field"><label for="clva-rental-after">Dias depois</label><input required type="number" min="0" max="60" step="1" id="clva-rental-after" name="rental_after" value="<?php echo esc_attr( $s['rental_after'] ); ?>"><p class="clva-help">Devolução e limpeza.</p></div>
+			</div>
+			<p class="clva-help">Vale para as próximas reservas. Dá para mudar as datas em cada uma.</p>
+		</section>
 		<section class="clva-panel" data-accent>
 			<div class="clva-panel-heading"><div><h2>Cor do painel</h2><p>Aparece nos botões, nos destaques e nos gráficos. Não muda o site.</p></div></div>
 			<input type="hidden" name="accent" value="<?php echo esc_attr( $s['accent'] ); ?>">

@@ -22,13 +22,13 @@ final class CLV_Products {
 			'show_in_rest' => false,
 			'rewrite' => false,
 			'supports' => array( 'title', 'editor' ),
-			'capabilities' => array( 'edit_posts' => 'manage_options', 'edit_others_posts' => 'manage_options', 'publish_posts' => 'manage_options', 'read_private_posts' => 'manage_options', 'delete_posts' => 'manage_options', 'delete_private_posts' => 'manage_options', 'delete_published_posts' => 'manage_options', 'delete_others_posts' => 'manage_options', 'edit_private_posts' => 'manage_options', 'edit_published_posts' => 'manage_options', 'create_posts' => 'manage_options' ),
+			'capabilities' => array( 'edit_posts' => CLV_Access::CAP, 'edit_others_posts' => CLV_Access::CAP, 'publish_posts' => CLV_Access::CAP, 'read_private_posts' => CLV_Access::CAP, 'delete_posts' => CLV_Access::CAP, 'delete_private_posts' => CLV_Access::CAP, 'delete_published_posts' => CLV_Access::CAP, 'delete_others_posts' => CLV_Access::CAP, 'edit_private_posts' => CLV_Access::CAP, 'edit_published_posts' => CLV_Access::CAP, 'create_posts' => CLV_Access::CAP ),
 			'map_meta_cap' => true,
 		) );
 		register_taxonomy( self::CATEGORY, self::TYPE, array(
 			'labels' => array( 'name' => 'Categorias', 'singular_name' => 'Categoria', 'add_new_item' => 'Adicionar categoria' ),
 			'hierarchical' => true, 'public' => false, 'show_ui' => true, 'show_admin_column' => true, 'rewrite' => false,
-			'capabilities' => array( 'manage_terms' => 'manage_options', 'edit_terms' => 'manage_options', 'delete_terms' => 'manage_options', 'assign_terms' => 'manage_options' ),
+			'capabilities' => array( 'manage_terms' => CLV_Access::CAP, 'edit_terms' => CLV_Access::CAP, 'delete_terms' => CLV_Access::CAP, 'assign_terms' => CLV_Access::CAP ),
 		) );
 	}
 
@@ -66,7 +66,7 @@ final class CLV_Products {
 	}
 
 	public static function save( $post_id ) {
-		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! current_user_can( CLV_Access::CAP ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
 		if ( ! isset( $_POST['clv_product_nonce'] ) || ! is_string( $_POST['clv_product_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['clv_product_nonce'] ) ), 'clv_save_product' ) || ! isset( $_POST['clv'] ) || ! is_array( $_POST['clv'] ) ) {

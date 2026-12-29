@@ -11,7 +11,7 @@ final class CLV_Tracking {
 	}
 
 	public static function assets() {
-		if ( current_user_can( 'edit_posts' ) || is_preview() || is_customize_preview() ) { return; }
+		if ( current_user_can( 'edit_posts' ) || current_user_can( CLV_Access::CAP ) || is_preview() || is_customize_preview() ) { return; }
 		wp_enqueue_script( 'clv-track', CLV_URL . 'assets/js/track.js', array(), CLV_VERSION, array( 'strategy' => 'defer', 'in_footer' => true ) );
 		wp_add_inline_script( 'clv-track', 'window.clvTrack=' . wp_json_encode( array( 'url' => esc_url_raw( rest_url( CLV_Catalog::API . '/events' ) ) ) ) . ';', 'before' );
 	}

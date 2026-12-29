@@ -3,7 +3,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Versioned, non-destructive schema installation for a single WordPress site. */
 final class CLV_Installer {
-	const SCHEMA_VERSION = '4';
+	const SCHEMA_VERSION = '5';
 
 	public static function activate( $network_wide = false ) {
 		if ( $network_wide ) {
@@ -75,6 +75,25 @@ final class CLV_Installer {
 				KEY appointment_id (appointment_id),
 				KEY product_closed (product_id,closed_at),
 				KEY closed_at (closed_at)",
+			'clv_rentals' => "id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				appointment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				product_id bigint(20) unsigned NOT NULL,
+				product_name varchar(190) NOT NULL,
+				product_code varchar(100) NOT NULL DEFAULT '',
+				customer_name varchar(190) NOT NULL,
+				customer_phone varchar(32) NOT NULL DEFAULT '',
+				event_date date NOT NULL,
+				starts_on date NOT NULL,
+				ends_on date NOT NULL,
+				status varchar(20) NOT NULL DEFAULT 'reserved',
+				notes text DEFAULT NULL,
+				created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				KEY product_period (product_id,starts_on,ends_on),
+				KEY status_event (status,event_date),
+				KEY appointment_id (appointment_id)",
 			'clv_events' => "id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				day date NOT NULL,
 				type varchar(20) NOT NULL,
@@ -93,6 +112,7 @@ final class CLV_Installer {
 				wp_die( 'Não foi possível criar as tabelas do catálogo. Verifique as permissões do banco de dados e tente ativar novamente.' );
 			}
 		}
+		CLV_Access::install();
 		update_option( 'clv_schema_version', self::SCHEMA_VERSION, false );
 	}
 }

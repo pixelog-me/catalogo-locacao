@@ -62,6 +62,10 @@ final class CLV_Deals {
 	}
 
 	public static function save( $input ) {
+		return CLV_Rentals::locked( function () use ( $input ) { return self::store( $input ); } );
+	}
+
+	private static function store( $input ) {
 		global $wpdb;
 		$outcome = $input['outcome'];
 		if ( ! isset( self::outcomes()[ $outcome ] ) ) { return self::error( 'Escolha como a visita terminou.' ); }
@@ -94,6 +98,13 @@ final class CLV_Deals {
 		foreach ( $items as $item ) {
 			$stored = $stored && $wpdb->insert( $deals, array_merge( $item, array( 'appointment_id' => $id, 'closed_at' => $changes['outcome_at'], 'created_by' => get_current_user_id() ) ) );
 		}
+		$rented = array();
+		foreach ( $items as $item ) { if ( 'rental' === $item['kind'] && $item['product_id'] ) { $rented[] = $item['product_id']; } }
+		$synced = $stored ? CLV_Rentals::sync( $visit, $rented, $date ?: (string) $visit->event_date ) : true;
+		if ( is_wp_error( $synced ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $synced;
+		}
 		if ( ! $stored || false === $wpdb->query( 'COMMIT' ) ) {
 			$wpdb->query( 'ROLLBACK' );
 			return self::error( 'Não foi possível salvar o resultado. Tente novamente.', 500 );
@@ -105,6 +116,6 @@ final class CLV_Deals {
 
 	public static function clear( $id ) {
 		global $wpdb;
-		return false !== $wpdb->delete( $wpdb->prefix . 'clv_deals', array( 'appointment_id' => $id ) );
+		return false !== $wpdb->delete( $wpdb->prefix . 'clv_deals', array( 'appointment_id' => $id ) ) && CLV_Rentals::release( $id );
 	}
 }

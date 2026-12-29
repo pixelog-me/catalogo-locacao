@@ -1,5 +1,12 @@
 # Novidades
 
+## 0.13.0
+
+- Reservas: ao registrar um aluguel com a data do evento, a peça fica bloqueada no período, com folga antes e depois.
+- Datas que se cruzam são recusadas, e a visita avisa quando a peça já está comprometida.
+- Página Reservas, com retirada, devolução e aviso de atraso.
+- Perfil Equipe da loja: acessa só o painel, sem o restante do WordPress.
+
 ## 0.12.0
 
 - Atualização pelo próprio WordPress: quando sai uma versão nova, o aviso aparece em Plugins.

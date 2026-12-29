@@ -13,6 +13,10 @@ Requer WordPress 6.4+, PHP 7.4+ e MySQL/MariaDB com InnoDB.
 
 `[agendamento_visita]` mostra só o formulário de agendamento.
 
+## Equipe da loja
+
+Em **Usuários**, dê às pessoas da loja a função **Equipe da loja**. Elas usam todo o painel do plugin e não entram no restante do WordPress. Administradores continuam com acesso completo.
+
 ## Atualizar
 
 O aviso aparece em **Plugins**, como em qualquer outro. Os dados são mantidos. Para procurar na hora: **Painel → Atualizações → Verificar novamente**.

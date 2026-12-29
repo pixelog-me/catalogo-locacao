@@ -3,7 +3,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Custom administrative workspace. All mutations use authenticated WP REST. */
 final class CLV_Workspace {
-	private static $pages = array( 'clv', 'clv-stats', 'clv-products', 'clv-categories', 'clv-appointments', 'clv-settings' );
+	private static $pages = array( 'clv', 'clv-stats', 'clv-products', 'clv-categories', 'clv-appointments', 'clv-rentals', 'clv-settings' );
 
 	public static function boot() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
@@ -14,6 +14,10 @@ final class CLV_Workspace {
 
 	public static function is_workspace() {
 		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		return self::is_page( $page );
+	}
+
+	public static function is_page( $page ) {
 		return in_array( $page, self::$pages, true );
 	}
 
@@ -73,6 +77,7 @@ final class CLV_Workspace {
 			'palette' => '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>',
 			'mail' => '<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>',
 			'calendar-clock' => '<path d="M16 2v3"/><path d="M17 15.5v1.7l1 .625"/><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"/><path d="M3 9h9.873"/><path d="M8 2v3"/><circle cx="17" cy="17" r="5"/>',
+			'calendar-check' => '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="m9 15 2 2 4-4"/>',
 			'calendar-off' => '<path d="M16 2v3"/><path d="m2 2 20 20"/><path d="M21 9h-5.5"/><path d="M3 9h6"/><path d="M3.586 3.586A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.414-.586"/><path d="M8.656 3H19a2 2 0 0 1 2 2v10.344"/>',
 		);
 		return '<svg class="clva-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? $paths['info'] ) . '</svg>';
@@ -83,7 +88,7 @@ final class CLV_Workspace {
 		$path = untrailingslashit( (string) wp_parse_url( (string) $requested, PHP_URL_PATH ) );
 		$default = untrailingslashit( (string) wp_parse_url( admin_url(), PHP_URL_PATH ) );
 		$generic = '' === (string) $requested || ( in_array( $path, array( $default, $default . '/index.php' ), true ) && ! wp_parse_url( $requested, PHP_URL_QUERY ) );
-		return $user instanceof WP_User && $user->has_cap( 'manage_options' ) && $generic ? self::url( 'clv' ) : $redirect_to;
+		return $user instanceof WP_User && $user->has_cap( CLV_Access::CAP ) && $generic ? self::url( 'clv' ) : $redirect_to;
 	}
 
 	/** Public page that shows the catalog, or the home page when there is none. */
@@ -93,7 +98,7 @@ final class CLV_Workspace {
 	}
 
 	private static function start( $active, $title, $subtitle ) {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Acesso não autorizado.', '', array( 'response' => 403 ) ); }
+		if ( ! current_user_can( CLV_Access::CAP ) ) { wp_die( 'Acesso não autorizado.', '', array( 'response' => 403 ) ); }
 		include CLV_PATH . 'templates/admin/shell-start.php';
 	}
 
@@ -197,16 +202,68 @@ final class CLV_Workspace {
 		self::end();
 	}
 
+	public static function rentals() {
+		$id = isset( $_GET['view'] ) && is_scalar( $_GET['view'] ) ? absint( $_GET['view'] ) : 0;
+		$new = ! $id && isset( $_GET['new'] );
+		self::start( 'clv-rentals', $new ? 'Nova reserva' : ( $id ? 'Reserva' : 'Reservas' ), $new ? 'A peça fica bloqueada para outras clientes no período.' : ( $id ? '' : 'Peças alugadas, da retirada à devolução.' ) );
+		if ( $new || $id ) {
+			$rental = $id ? CLV_Rentals::find( $id ) : null;
+			if ( $id && ! $rental ) {
+				echo '<div class="clva-alert">Reserva não encontrada. Volte para a lista de reservas.</div>';
+			} else {
+				$visit_id = $id ? (int) $rental->appointment_id : ( isset( $_GET['visita'] ) && is_scalar( $_GET['visita'] ) ? absint( $_GET['visita'] ) : 0 );
+				$visit = $visit_id ? CLV_Appointments::find( $visit_id ) : null;
+				$products = $id ? array() : get_posts( array( 'post_type' => CLV_Products::TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 500, 'orderby' => 'title', 'order' => 'ASC' ) );
+				include CLV_PATH . 'templates/admin/rental-form.php';
+			}
+		} else {
+			$tab = isset( $_GET['status'] ) && is_string( $_GET['status'] ) && isset( CLV_Rentals::tabs()[ $_GET['status'] ] ) ? $_GET['status'] : 'active';
+			$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
+			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
+			$result = CLV_Rentals::search( $tab, $search, $page );
+			include CLV_PATH . 'templates/admin/rentals.php';
+		}
+		self::end();
+	}
+
+	public static function save_rental( $request ) {
+		$text = function ( $max ) { return array( 'type' => 'string', 'maxLength' => $max ); };
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'visit', 'products', 'name', 'phone', 'event_date', 'starts_on', 'ends_on', 'notes' ), 'properties' => array(
+			'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'visit' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => $text( 190 ), 'phone' => $text( 40 ), 'event_date' => $text( 10 ), 'starts_on' => $text( 10 ), 'ends_on' => $text( 10 ), 'notes' => $text( 500 ),
+			'products' => array( 'type' => 'array', 'maxItems' => 30, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
+		) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$result = $data['id'] ? CLV_Rentals::update( $data['id'], $data ) : CLV_Rentals::create( $data );
+		if ( is_wp_error( $result ) ) { return $result; }
+		$target = $data['visit'] ? self::url( 'clv-appointments', array( 'view' => $data['visit'] ) ) : self::url( 'clv-rentals' );
+		return rest_ensure_response( array( 'message' => $data['id'] ? 'Reserva atualizada.' : ( 1 === count( $result ) ? 'Peça reservada.' : 'Peças reservadas.' ), 'redirect' => $data['id'] ? self::url( 'clv-rentals', array( 'view' => $data['id'] ) ) : $target ) );
+	}
+
+	public static function rental_status( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'status' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'status' => array( 'type' => 'string', 'enum' => array_keys( CLV_Rentals::statuses() ) ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$result = CLV_Rentals::set_status( $data['id'], $data['status'] );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'message' => array( 'out' => 'Registrado: a peça está com a cliente.', 'returned' => 'Peça devolvida.', 'reserved' => 'A peça voltou para reservada.', 'cancelled' => 'Reserva cancelada. A peça está livre no período.' )[ $data['status'] ] ) );
+	}
+
+	public static function availability( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'from', 'until' ), 'properties' => array( 'from' => array( 'type' => 'string', 'maxLength' => 10 ), 'until' => array( 'type' => 'string', 'maxLength' => 10 ), 'except' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		if ( ! CLV_Rentals::is_date( $data['from'] ) || ! CLV_Rentals::is_date( $data['until'] ) || $data['from'] > $data['until'] ) { return new WP_Error( 'clva_dates', 'Confira as datas.', array( 'status' => 400 ) ); }
+		return rest_ensure_response( array( 'busy' => (object) array_map( array( 'CLV_Rentals', 'describe' ), CLV_Rentals::busy( $data['from'], $data['until'], $data['except'] ?? 0 ) ) ) );
+	}
+
 	public static function settings() {
-		self::start( 'clv-settings', 'Configurações', 'Horários, avisos e a cor do painel.' );
+		self::start( 'clv-settings', 'Configurações', 'Horários, reservas, avisos e a cor do painel.' );
 		$s = CLV_Settings::get();
 		include CLV_PATH . 'templates/admin/settings.php';
 		self::end();
 	}
 
 	public static function routes() {
-		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'category' => 'save_category', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find' ) as $route => $callback ) {
-			register_rest_route( CLV_Catalog::API, '/admin/' . $route, array( 'methods' => WP_REST_Server::CREATABLE, 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => array( __CLASS__, $callback ) ) );
+		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'category' => 'save_category', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find', 'rental' => 'save_rental', 'rental-status' => 'rental_status', 'availability' => 'availability' ) as $route => $callback ) {
+			register_rest_route( CLV_Catalog::API, '/admin/' . $route, array( 'methods' => WP_REST_Server::CREATABLE, 'permission_callback' => function () { return current_user_can( CLV_Access::CAP ); }, 'callback' => array( __CLASS__, $callback ) ) );
 		}
 	}
 

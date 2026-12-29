@@ -9,7 +9,7 @@ final class CLV_Settings {
 	}
 
 	public static function defaults() {
-		return array( 'weekdays' => array( 1, 2, 3, 4, 5 ), 'opens' => '09:00', 'closes' => '18:00', 'hours' => array(), 'duration' => 60, 'interval' => 15, 'capacity' => 1, 'blocked_dates' => array(), 'notify' => false, 'notify_email' => '', 'notify_client' => false, 'accent' => '#23262d' );
+		return array( 'weekdays' => array( 1, 2, 3, 4, 5 ), 'opens' => '09:00', 'closes' => '18:00', 'hours' => array(), 'duration' => 60, 'interval' => 15, 'capacity' => 1, 'blocked_dates' => array(), 'notify' => false, 'notify_email' => '', 'notify_client' => false, 'accent' => '#23262d', 'rental_before' => 3, 'rental_after' => 3 );
 	}
 
 	public static function get() {
@@ -168,6 +168,15 @@ final class CLV_Settings {
 			return $old;
 		}
 		$out['accent'] = strtolower( $accent );
+		foreach ( array( 'rental_before', 'rental_after' ) as $key ) {
+			$value = array_key_exists( $key, $input ) ? $input[ $key ] : $old[ $key ];
+			$value = is_scalar( $value ) ? filter_var( $value, FILTER_VALIDATE_INT ) : false;
+			if ( false === $value || $value < 0 || $value > 60 ) {
+				add_settings_error( 'clv_settings', $key, 'Nada foi alterado. A folga das reservas vai de 0 a 60 dias.' );
+				return $old;
+			}
+			$out[ $key ] = $value;
+		}
 		if ( ! $valid ) {
 			add_settings_error( 'clv_settings', 'invalid', 'Nada foi alterado. Confira os dias e horários de atendimento e informe datas reais no formato DD-MM-AAAA. O expediente deve comportar a duração padrão do atendimento.' );
 			return $old;

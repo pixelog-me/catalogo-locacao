@@ -407,6 +407,14 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-deals :is(strong, span) { color: var(--ink); }
 .clva-deals small { display: block; color: var(--muted); font-size: 13px; }
 .clva-deals span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.clva-app .clva-taken { color: #8a4b08; font-size: 13px; }
+.clva-app .clva-visit-products .clva-taken { color: #8a4b08; }
+.clva-check-list [data-piece] { flex-wrap: wrap; }
+.clva-check-list [data-piece] > span { flex: 1; min-width: 0; }
+.clva-check-list [data-piece] small { flex: 1 0 100%; padding-left: 27px; }
+.clva-check-list [data-piece] small:empty { display: none; }
+.clva-check-list [data-piece]:has(:disabled) { cursor: default; }
+.clva-check-list [data-piece]:has(:disabled) > span { color: var(--faint); }
 .clva-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: clva-spin .8s linear infinite; }
 @keyframes clva-spin { to { transform: rotate(360deg); } }
 @keyframes clva-in { from { opacity: 0; translate: 0 10px; } }
@@ -527,5 +535,6 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-table .clva-row-actions { flex-wrap: wrap; justify-content: flex-start; }
   .clva-table .clva-nowrap :is(strong, small) { display: inline; }
   .clva-table .clva-nowrap small { margin-left: 6px; }
+  .clva-table td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) { .clva-app *, .clva-app *::before, .clva-app *::after { animation: none !important; transition: none !important; } }

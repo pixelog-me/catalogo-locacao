@@ -3,6 +3,14 @@ defined( 'ABSPATH' ) || exit;
 $next_statuses = CLV_Booking::next_statuses( $visit );
 $can_register = CLV_Deals::can_register( $visit );
 $next_statuses = array_values( array_diff( $next_statuses, array( 'completed' ) ) );
+$rentals = CLV_Rentals::of( $visit->id );
+$reserved = array_map( 'intval', wp_list_pluck( $rentals, 'product_id' ) );
+$taken = array();
+if ( $visit->event_date && $visit->event_date >= current_time( 'Y-m-d' ) && $visit->products ) {
+	list( $from, $until ) = CLV_Rentals::window( $visit->event_date );
+	$taken = array_filter( CLV_Rentals::busy( $from, $until, 0, wp_list_pluck( $visit->products, 'product_id' ) ), function ( $rental ) use ( $visit ) { return (int) $rental->appointment_id !== (int) $visit->id; } );
+}
+$undated = array_filter( $deals, function ( $deal ) use ( $reserved ) { return 'rental' === $deal->kind && $deal->product_id && ! in_array( (int) $deal->product_id, $reserved, true ); } );
 $movable = in_array( $visit->status, array( 'pending', 'confirmed', 'missed' ), true );
 $labels = array( 'confirmed' => in_array( $visit->status, array( 'completed', 'missed' ), true ) ? 'Voltar para confirmado' : 'Confirmar visita', 'missed' => 'Não compareceu', 'cancelled' => 'Cancelar visita', 'pending' => 'Reabrir visita' );
 ?>
@@ -39,12 +47,19 @@ $labels = array( 'confirmed' => in_array( $visit->status, array( 'completed', 'm
 		<?php if ( $visit->outcome_notes ) : ?><p class="clva-help"><?php echo nl2br( esc_html( $visit->outcome_notes ) ); ?></p><?php endif; ?>
 	</section>
 	<?php endif; ?>
+	<?php if ( 'cancelled' !== $visit->status ) : ?>
+	<section class="clva-panel">
+		<div class="clva-panel-heading"><h2>Reservas</h2><a class="clva-text-link" href="<?php echo esc_url( self::url( 'clv-rentals', array( 'new' => 1, 'visita' => $visit->id ) ) ); ?>">Reservar peça</a></div>
+		<?php if ( $undated && ! $visit->event_date ) : ?><p class="clva-help">Falta a data do evento para reservar o que foi alugado. Edite o resultado e preencha a data.</p><?php elseif ( ! $rentals ) : ?><p class="clva-help"><?php echo $undated ? 'O aluguel registrado ainda não tem reserva.' : 'Nenhuma peça reservada. Ao registrar um aluguel com a data do evento, a reserva é criada sozinha.'; ?></p><?php endif; ?>
+		<?php if ( $rentals ) : ?><ul class="clva-deals"><?php foreach ( $rentals as $rental ) : $badge = CLV_Rentals::badge( $rental ); ?><li><div><strong><a href="<?php echo esc_url( self::url( 'clv-rentals', array( 'view' => $rental->id ) ) ); ?>"><?php echo esc_html( $rental->product_name ); ?></a></strong><small>Bloqueada de <?php echo esc_html( CLV_Rentals::period( $rental ) ); ?></small></div><span class="clva-status clva-visit-<?php echo esc_attr( $badge[1] ); ?>"><?php echo esc_html( $badge[0] ); ?></span></li><?php endforeach; ?></ul><?php endif; ?>
+	</section>
+	<?php endif; ?>
 	<section class="clva-panel">
 		<div class="clva-panel-heading"><h2>Peças para provar (<?php echo esc_html( count( $visit->products ) ); ?>)</h2></div>
 		<?php if ( ! $visit->products ) : ?><p class="clva-help">A cliente não escolheu peças antes da visita.</p><?php endif; ?>
 		<ul class="clva-visit-products">
 			<?php foreach ( $visit->products as $item ) : $image = wp_get_attachment_image( (int) get_post_meta( $item->product_id, '_thumbnail_id', true ), 'medium' ); $editable = in_array( get_post_status( $item->product_id ), array( 'publish', 'draft' ), true ); ?>
-				<li class="clva-product-cell"><span class="clva-product-photo"><?php echo $image ?: self::icon( 'box' ); ?></span><div><?php if ( $editable ) : ?><a href="<?php echo esc_url( self::url( 'clv-products', array( 'edit' => $item->product_id ) ) ); ?>"><?php echo esc_html( $item->product_name ); ?></a><?php else : ?><strong><?php echo esc_html( $item->product_name ); ?></strong><?php endif; ?><small><?php echo esc_html( $item->product_code ?: 'Sem código' ); ?></small></div></li>
+				<li class="clva-product-cell"><span class="clva-product-photo"><?php echo $image ?: self::icon( 'box' ); ?></span><div><?php if ( $editable ) : ?><a href="<?php echo esc_url( self::url( 'clv-products', array( 'edit' => $item->product_id ) ) ); ?>"><?php echo esc_html( $item->product_name ); ?></a><?php else : ?><strong><?php echo esc_html( $item->product_name ); ?></strong><?php endif; ?><small><?php echo esc_html( $item->product_code ?: 'Sem código' ); ?></small><?php if ( isset( $taken[ (int) $item->product_id ] ) ) : ?><small class="clva-taken">Na data do evento está <?php echo esc_html( CLV_Rentals::describe( $taken[ (int) $item->product_id ] ) ); ?></small><?php endif; ?></div></li>
 			<?php endforeach; ?>
 		</ul>
 	</section>

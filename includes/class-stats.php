@@ -246,7 +246,7 @@ final class CLV_Stats {
 			'deciding' => CLV_Appointments::search( 'deciding', 'all', '', 1 )['counts']['deciding'],
 			'won' => $won, 'won_trend' => self::trend( $won, self::won( $last, $until ) ), 'value' => self::value( $month, $tomorrow ),
 			'week' => $buckets, 'week_values' => self::spread( $buckets, self::local_dates( 'created_at', 'created_by = 0', $week_from, $tomorrow ) ),
-			'pieces' => array_slice( $pieces_month, 0, 4 ), 'overdue' => CLV_Appointments::overdue_count(),
+			'pieces' => array_slice( $pieces_month, 0, 4 ), 'overdue' => CLV_Appointments::overdue_count(), 'late' => CLV_Rentals::late_count(),
 			'no_photo' => $products( array( 'meta_query' => array( array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ) ) ) ), 'no_category' => $products( array( 'tax_query' => array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ) ) ),
 		);
 	}
@@ -261,7 +261,7 @@ final class CLV_Stats {
 	}
 
 	public static function export() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Acesso não autorizado.', '', array( 'response' => 403 ) ); }
+		if ( ! current_user_can( CLV_Access::CAP ) ) { wp_die( 'Acesso não autorizado.', '', array( 'response' => 403 ) ); }
 		check_admin_referer( 'clv_export' );
 		$period = isset( $_GET['periodo'] ) && is_string( $_GET['periodo'] ) && isset( self::periods()[ $_GET['periodo'] ] ) ? $_GET['periodo'] : '30';
 		nocache_headers();

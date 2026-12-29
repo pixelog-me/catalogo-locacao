@@ -160,7 +160,11 @@
         cover: Number(value('clv[cover]') || 0), gallery: value('clv[gallery]').split(',').filter(Boolean).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0), categories: numbers('categories[]'),
       };
       if (kind === 'category') payload = { id: Number(value('id')), name: value('name') };
-      if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates'), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), accent: value('accent') };
+      if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates'), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), accent: value('accent'), rental_before: value('rental_before'), rental_after: value('rental_after') };
+      if (kind === 'rental') payload = {
+        ...Object.fromEntries(['name', 'phone', 'event_date', 'starts_on', 'ends_on', 'notes'].map((name) => [name, value(name)])),
+        id: Number(value('id')), visit: Number(value('visit')), products: numbers('products[]'),
+      };
       const time = value('slot') === 'other' ? value('time') : value('slot');
       if (kind === 'visit') payload = {
         ...Object.fromEntries(['name', 'phone', 'email', 'source', 'event_type', 'event_date', 'event_place', 'notes', 'date'].map((name) => [name, value(name)])),
@@ -253,12 +257,58 @@
     const status = control.dataset.visitStatus;
     try {
       if (status === 'cancelled' && !(await askConfirmation('Cancelar esta visita?', 'O horário volta a ficar livre para outras clientes. Se a confirmação para a cliente estiver ligada, ela recebe um aviso por e-mail.', 'Sim, cancelar visita'))) return;
-      if ('hasResult' in control.dataset && !(await askConfirmation('Voltar para confirmado?', 'O resultado registrado nesta visita será apagado, com as peças e os valores.', 'Sim, apagar resultado'))) return;
+      if ('hasResult' in control.dataset && !(await askConfirmation('Voltar para confirmado?', 'O resultado registrado nesta visita será apagado, com as peças, os valores e as reservas.', 'Sim, apagar resultado'))) return;
       const result = await send('appointment-status', { id: Number(control.dataset.id), status });
       redirect(window.location.href, result.message);
     } catch (error) { notify('error', 'A alteração não foi aplicada', error.message); }
     finally { control.disabled = false; }
   }));
+  app.querySelectorAll('[data-rental-status]').forEach((control) => control.addEventListener('click', async () => {
+    if (control.disabled) return;
+    control.disabled = true;
+    const status = control.dataset.rentalStatus;
+    try {
+      if (status === 'cancelled' && !(await askConfirmation('Cancelar esta reserva?', 'A peça volta a ficar livre para outras clientes neste período.', 'Sim, cancelar reserva'))) return;
+      const result = await send('rental-status', { id: Number(control.dataset.id), status });
+      redirect(window.location.href, result.message);
+    } catch (error) { notify('error', 'A alteração não foi aplicada', error.message); }
+    finally { control.disabled = false; }
+  }));
+  app.querySelectorAll('form[data-save="rental"]').forEach((form) => {
+    const field = (name) => form.elements.namedItem(name);
+    const [event, from, until] = ['event_date', 'starts_on', 'ends_on'].map(field);
+    const note = form.querySelector('[data-rental-busy]');
+    const items = [...form.querySelectorAll('[data-piece]')];
+    const move = (date, days) => { const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() + days); return day.toISOString().slice(0, 10); };
+    let sequence = 0;
+    const check = async () => {
+      from.max = event.value;
+      until.min = event.value;
+      const current = ++sequence;
+      if (!from.value || !until.value || from.value > until.value) return;
+      let busy;
+      try { ({ busy } = await send('availability', { from: from.value, until: until.value, except: Number(field('id').value) })); } catch { return; }
+      if (current !== sequence) return;
+      const lost = [];
+      items.forEach((item) => {
+        const input = item.querySelector('input');
+        const reason = busy[input.value];
+        if (reason && input.checked) { input.checked = false; lost.push(item.querySelector('span').textContent.trim()); }
+        input.disabled = Boolean(reason);
+        item.querySelector('small').textContent = reason ? reason[0].toUpperCase() + reason.slice(1) : '';
+      });
+      const own = busy[form.dataset.product];
+      note.textContent = own ? `Neste período a peça está ${own}.` : lost.length ? `Indisponível neste período: ${lost.join(', ')}.` : '';
+      note.hidden = !note.textContent;
+    };
+    event.addEventListener('change', () => {
+      if (event.value) { from.value = move(event.value, -Number(form.dataset.before)); until.value = move(event.value, Number(form.dataset.after)); }
+      check();
+    });
+    from.addEventListener('change', check);
+    until.addEventListener('change', check);
+    check();
+  });
   app.querySelectorAll('[data-accent]').forEach((box) => {
     const target = box.querySelector('[name="accent"]');
     const custom = box.querySelector('input[type="color"]');

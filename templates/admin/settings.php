@@ -23,12 +23,13 @@
 			<button class="clva-text-button" type="button" data-copy-hours>Copiar segunda para terça a sexta</button>
 		</section>
 		<section class="clva-panel">
-			<div class="clva-panel-heading"><div><h2>Reservas</h2><p>Dias em que a peça fica bloqueada além da data do evento.</p></div></div>
-			<div class="clva-field-grid">
-				<div class="clva-field"><label for="clva-rental-before">Dias antes</label><input required type="number" min="0" max="60" step="1" id="clva-rental-before" name="rental_before" value="<?php echo esc_attr( $s['rental_before'] ); ?>"><p class="clva-help">Ajustes e retirada.</p></div>
-				<div class="clva-field"><label for="clva-rental-after">Dias depois</label><input required type="number" min="0" max="60" step="1" id="clva-rental-after" name="rental_after" value="<?php echo esc_attr( $s['rental_after'] ); ?>"><p class="clva-help">Devolução e limpeza.</p></div>
+			<div class="clva-panel-heading"><div><h2>Reservas</h2><p>As datas que o sistema sugere a partir do dia do evento.</p></div></div>
+			<div class="clva-field-grid clva-field-three">
+				<?php foreach ( array( 'rental_before' => array( 'Retirada', 'dias antes do evento' ), 'rental_after' => array( 'Devolução', 'dias depois do evento' ), 'rental_prep' => array( 'Preparo', 'dias para limpar e ajustar' ) ) as $key => $label ) : ?>
+				<div class="clva-field"><label for="clva-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label[0] ); ?></label><input required type="number" min="0" max="60" step="1" id="clva-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $s[ $key ] ); ?>"><p class="clva-help"><?php echo esc_html( $label[1] ); ?></p></div>
+				<?php endforeach; ?>
 			</div>
-			<p class="clva-help">Vale para as próximas reservas. Dá para mudar as datas em cada uma.</p>
+			<p class="clva-help">Vale para as próximas reservas. Dá para mudar em cada uma.</p>
 		</section>
 		</div>
 		<div>

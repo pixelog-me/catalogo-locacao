@@ -246,7 +246,7 @@ final class CLV_Stats {
 			'deciding' => CLV_Appointments::search( 'deciding', 'all', '', 1 )['counts']['deciding'],
 			'won' => $won, 'won_trend' => self::trend( $won, self::won( $last, $until ) ), 'value' => self::value( $month, $tomorrow ),
 			'week' => $buckets, 'week_values' => self::spread( $buckets, self::local_dates( 'created_at', 'created_by = 0', $week_from, $tomorrow ) ),
-			'pieces' => array_slice( $pieces_month, 0, 4 ), 'overdue' => CLV_Appointments::overdue_count(), 'late' => CLV_Rentals::late_count(),
+			'pieces' => array_slice( $pieces_month, 0, 4 ), 'overdue' => CLV_Appointments::overdue_count(), 'late' => CLV_Rentals::late_count(), 'due' => CLV_Rentals::due_count(),
 			'no_photo' => $products( array( 'meta_query' => array( array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ) ) ) ), 'no_category' => $products( array( 'tax_query' => array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ) ) ),
 		);
 	}

@@ -3,7 +3,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Versioned, non-destructive schema installation for a single WordPress site. */
 final class CLV_Installer {
-	const SCHEMA_VERSION = '5';
+	const SCHEMA_VERSION = '6';
 
 	public static function activate( $network_wide = false ) {
 		if ( $network_wide ) {
@@ -84,8 +84,15 @@ final class CLV_Installer {
 				customer_phone varchar(32) NOT NULL DEFAULT '',
 				event_date date NOT NULL,
 				starts_on date NOT NULL,
+				return_on date DEFAULT NULL,
+				prep_days smallint(5) unsigned NOT NULL DEFAULT 0,
 				ends_on date NOT NULL,
 				status varchar(20) NOT NULL DEFAULT 'reserved',
+				group_key varchar(40) NOT NULL DEFAULT '',
+				picked_on date DEFAULT NULL,
+				returned_on date DEFAULT NULL,
+				return_state varchar(20) NOT NULL DEFAULT '',
+				return_notes text DEFAULT NULL,
 				notes text DEFAULT NULL,
 				created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 				created_at datetime NOT NULL,
@@ -93,6 +100,7 @@ final class CLV_Installer {
 				PRIMARY KEY  (id),
 				KEY product_period (product_id,starts_on,ends_on),
 				KEY status_event (status,event_date),
+				KEY group_key (group_key),
 				KEY appointment_id (appointment_id)",
 			'clv_events' => "id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 				day date NOT NULL,
@@ -112,6 +120,8 @@ final class CLV_Installer {
 				wp_die( 'Não foi possível criar as tabelas do catálogo. Verifique as permissões do banco de dados e tente ativar novamente.' );
 			}
 		}
+		$wpdb->query( "UPDATE {$wpdb->prefix}clv_rentals SET return_on = ends_on WHERE return_on IS NULL" );
+		$wpdb->query( "UPDATE {$wpdb->prefix}clv_rentals SET group_key = IF(appointment_id > 0, CONCAT('v', appointment_id), CONCAT('r', id)) WHERE group_key = ''" );
 		CLV_Access::install();
 		update_option( 'clv_schema_version', self::SCHEMA_VERSION, false );
 	}

@@ -237,53 +237,120 @@ final class CLV_Workspace {
 	public static function rentals() {
 		$id = isset( $_GET['view'] ) && is_scalar( $_GET['view'] ) ? absint( $_GET['view'] ) : 0;
 		$new = ! $id && isset( $_GET['new'] );
-		self::start( 'clv-rentals', $new ? 'Nova reserva' : ( $id ? 'Reserva' : 'Reservas' ), $new ? 'A peça fica bloqueada para outras clientes no período.' : ( $id ? '' : 'Peças alugadas, da retirada à devolução.' ) );
+		self::start( 'clv-rentals', $new ? 'Nova reserva' : ( $id ? 'Reserva' : 'Reservas' ), $new ? 'A peça fica bloqueada para outras clientes no período.' : ( $id ? '' : 'O que sai, o que volta e o que está livre.' ) );
 		if ( $new || $id ) {
 			$rental = $id ? CLV_Rentals::find( $id ) : null;
 			if ( $id && ! $rental ) {
 				echo '<div class="clva-alert">Reserva não encontrada. Volte para a lista de reservas.</div>';
 			} else {
+				$with = ! $id && isset( $_GET['junto'] ) && is_scalar( $_GET['junto'] ) ? CLV_Rentals::find( absint( $_GET['junto'] ) ) : null;
+				$rows = $id ? CLV_Rentals::group( $rental ) : array();
 				$visit_id = $id ? (int) $rental->appointment_id : ( isset( $_GET['visita'] ) && is_scalar( $_GET['visita'] ) ? absint( $_GET['visita'] ) : 0 );
 				$visit = $visit_id ? CLV_Appointments::find( $visit_id ) : null;
 				$products = $id ? array() : get_posts( array( 'post_type' => CLV_Products::TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 500, 'orderby' => 'title', 'order' => 'ASC' ) );
 				include CLV_PATH . 'templates/admin/rental-form.php';
 			}
+		} elseif ( isset( $_GET['ver'] ) && 'calendario' === $_GET['ver'] ) {
+			self::occupancy();
 		} else {
 			$tab = isset( $_GET['status'] ) && is_string( $_GET['status'] ) && isset( CLV_Rentals::tabs()[ $_GET['status'] ] ) ? $_GET['status'] : 'active';
 			$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
 			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
 			$result = CLV_Rentals::search( $tab, $search, $page );
+			$today = CLV_Rentals::today();
+			$next = $today['late'] || $today['pickups'] || $today['returns'] ? null : CLV_Rentals::upcoming();
 			include CLV_PATH . 'templates/admin/rentals.php';
 		}
 		self::end();
 	}
 
+	private static function rental_views( $current ) {
+		echo '<nav class="clva-tabs" aria-label="Modo de ver">';
+		foreach ( array( 'list' => array( 'Lista', array() ), 'calendar' => array( 'Calendário', array( 'ver' => 'calendario' ) ) ) as $key => $view ) { echo '<a ' . ( $key === $current ? 'aria-current="page" ' : '' ) . 'href="' . esc_url( self::url( 'clv-rentals', $view[1] ) ) . '">' . esc_html( $view[0] ) . '</a>'; }
+		echo '</nav>';
+	}
+
+	private static function rental_actions( $rows, $place ) {
+		$rental = $rows[0];
+		$status = $rental->status;
+		$ids = implode( ',', wp_list_pluck( $rows, 'id' ) );
+		$top = 'topo' === $place;
+		$class = $top ? 'clva-button' : ( 'hoje' === $place ? 'clva-button clva-button-outline clva-button-s' : 'clva-text-button' );
+		$change = function ( $to, $label, $class, $icon = '' ) use ( $ids ) { return '<button class="' . esc_attr( $class ) . '" type="button" data-rental-status="' . esc_attr( $to ) . '" data-ids="' . esc_attr( $ids ) . '">' . $icon . esc_html( $label ) . '</button>'; };
+		$today = current_time( 'Y-m-d' );
+		$back = wp_json_encode( array( 'items' => array_map( function ( $row ) { return array( 'id' => (int) $row->id, 'name' => $row->product_name, 'state' => $row->return_state ?: 'ok' ); }, $rows ), 'prep' => (int) $rental->prep_days, 'date' => $rental->returned_on ?: $today, 'free' => $rental->returned_on ? CLV_Rentals::shift( $rental->ends_on, 1 ) : '', 'notes' => (string) $rental->return_notes ) );
+		$give = function ( $label, $class ) use ( $back ) { return '<button class="' . esc_attr( $class ) . '" type="button" data-return="' . esc_attr( $back ) . '">' . esc_html( $label ) . '</button>'; };
+		if ( 'reserved' === $status ) { echo $change( 'out', $top ? 'Cliente retirou' : 'Retirou', $class ); }
+		elseif ( 'out' === $status ) { echo $give( $top ? 'Registrar devolução' : 'Devolveu', $class ); }
+		$menu = array();
+		$reminder = CLV_Rentals::reminder( $rows );
+		if ( $reminder && 'peca' !== $place ) { $menu[] = '<a href="' . esc_url( $reminder[1] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $reminder[0] ) . '</a>'; }
+		if ( ! $top && 'peca' !== $place ) { $menu[] = '<a href="' . esc_url( self::url( 'clv-rentals', array( 'view' => $rental->id ) ) ) . '">Abrir reserva</a>'; }
+		if ( 'out' === $status ) { $menu[] = $change( 'reserved', 'Ainda não retirou', '' ); }
+		if ( 'returned' === $status ) { $menu[] = $give( 'Editar devolução', '' ); $menu[] = $change( 'out', 'Ainda está com ela', '' ); }
+		if ( 'cancelled' === $status ) { $menu[] = $change( 'reserved', 'Reativar reserva', '' ); }
+		if ( 'reserved' === $status ) { $menu[] = $change( 'cancelled', 'peca' === $place ? 'Cancelar esta peça' : 'Cancelar reserva', 'is-danger' ); }
+		if ( ! $menu ) { return; }
+		$id = 'clva-menu-' . $place . '-' . (int) $rental->id;
+		echo '<button class="clva-more-button" type="button" popovertarget="' . esc_attr( $id ) . '" aria-label="' . esc_attr( 'Mais ações: ' . $rental->customer_name ) . '" title="Mais ações">' . self::icon( 'ellipsis' ) . '</button><div class="clva-menu" id="' . esc_attr( $id ) . '" popover>' . implode( '', $menu ) . '</div>';
+	}
+
+	private static function occupancy() {
+		$month = isset( $_GET['mes'] ) && is_string( $_GET['mes'] ) && preg_match( '/^20\d\d-(?:0[1-9]|1[0-2])$/D', $_GET['mes'] ) ? $_GET['mes'] : current_time( 'Y-m' );
+		$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
+		$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+		$tree = CLV_Categories::tree();
+		$category = isset( $_GET['categoria'] ) && is_scalar( $_GET['categoria'] ) ? absint( $_GET['categoria'] ) : 0;
+		if ( ! isset( $tree[ $category ] ) ) { $category = 0; }
+		$args = array( 'post_type' => CLV_Products::TYPE, 'post_status' => array( 'publish', 'draft' ), 'clv_panel' => true, 's' => $search, 'posts_per_page' => 30, 'paged' => $page, 'orderby' => 'title', 'order' => 'ASC' );
+		if ( $category ) { $args['tax_query'] = array( array( 'taxonomy' => CLV_Products::CATEGORY, 'field' => 'term_id', 'terms' => CLV_Categories::branch( $category, $tree ), 'include_children' => false ) ); }
+		$query = new WP_Query( $args );
+		$first = $month . '-01';
+		$last = gmdate( 'Y-m-t', strtotime( $first . ' UTC' ) );
+		$bars = CLV_Rentals::between( $first, $last, wp_list_pluck( $query->posts, 'ID' ) );
+		include CLV_PATH . 'templates/admin/rentals-calendar.php';
+	}
+
 	public static function save_rental( $request ) {
 		$text = function ( $max ) { return array( 'type' => 'string', 'maxLength' => $max ); };
-		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'visit', 'products', 'name', 'phone', 'event_date', 'starts_on', 'ends_on', 'notes' ), 'properties' => array(
-			'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'visit' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => $text( 190 ), 'phone' => $text( 40 ), 'event_date' => $text( 10 ), 'starts_on' => $text( 10 ), 'ends_on' => $text( 10 ), 'notes' => $text( 500 ),
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'visit', 'products', 'name', 'phone', 'event_date', 'starts_on', 'return_on', 'prep_days', 'notes' ), 'properties' => array(
+			'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'visit' => array( 'type' => 'integer', 'minimum' => 0 ), 'with' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => $text( 190 ), 'phone' => $text( 40 ), 'event_date' => $text( 10 ), 'starts_on' => $text( 10 ), 'return_on' => $text( 10 ), 'prep_days' => array( 'type' => 'integer', 'minimum' => 0, 'maximum' => 60 ), 'notes' => $text( 500 ),
 			'products' => array( 'type' => 'array', 'maxItems' => 30, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
 		) ) );
 		if ( is_wp_error( $data ) ) { return $data; }
 		$result = $data['id'] ? CLV_Rentals::update( $data['id'], $data ) : CLV_Rentals::create( $data );
 		if ( is_wp_error( $result ) ) { return $result; }
-		$target = $data['visit'] ? self::url( 'clv-appointments', array( 'view' => $data['visit'] ) ) : self::url( 'clv-rentals' );
+		$target = $data['visit'] ? self::url( 'clv-appointments', array( 'view' => $data['visit'] ) ) : self::url( 'clv-rentals', array( 'view' => $data['id'] ?: $result[0] ) );
 		return rest_ensure_response( array( 'message' => $data['id'] ? 'Reserva atualizada.' : ( 1 === count( $result ) ? 'Peça reservada.' : 'Peças reservadas.' ), 'redirect' => $data['id'] ? self::url( 'clv-rentals', array( 'view' => $data['id'] ) ) : $target ) );
 	}
 
 	public static function rental_status( $request ) {
-		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'status' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'status' => array( 'type' => 'string', 'enum' => array_keys( CLV_Rentals::statuses() ) ) ) ) );
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'status' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'ids' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => 30, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ), 'status' => array( 'type' => 'string', 'enum' => array_keys( CLV_Rentals::statuses() ) ) ) ) );
 		if ( is_wp_error( $data ) ) { return $data; }
-		$result = CLV_Rentals::set_status( $data['id'], $data['status'] );
+		$ids = $data['ids'] ?? ( isset( $data['id'] ) ? array( $data['id'] ) : array() );
+		if ( ! $ids ) { return new WP_Error( 'clva_input', 'Escolha a reserva.', array( 'status' => 400 ) ); }
+		$result = CLV_Rentals::set_status( $ids, $data['status'] );
 		if ( is_wp_error( $result ) ) { return $result; }
-		return rest_ensure_response( array( 'message' => array( 'out' => 'Registrado: a peça está com a cliente.', 'returned' => 'Peça devolvida.', 'reserved' => 'A peça voltou para reservada.', 'cancelled' => 'Reserva cancelada. A peça está livre no período.' )[ $data['status'] ] ) );
+		$many = count( $ids ) > 1;
+		return rest_ensure_response( array( 'message' => array( 'out' => $many ? 'Registrado: as peças estão com a cliente.' : 'Registrado: a peça está com a cliente.', 'returned' => $many ? 'Peças devolvidas.' : 'Peça devolvida.', 'reserved' => $many ? 'As peças voltaram para reservadas.' : 'A peça voltou para reservada.', 'cancelled' => 'Reserva cancelada. O período está livre.' )[ $data['status'] ] ) );
+	}
+
+	public static function rental_return( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'items', 'date', 'free_on', 'notes' ), 'properties' => array( 'items' => array( 'type' => 'array', 'maxItems' => 30, 'items' => array( 'type' => 'object', 'required' => array( 'id', 'state' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'state' => array( 'type' => 'string', 'enum' => array_keys( CLV_Rentals::states() ) ) ) ) ), 'date' => array( 'type' => 'string', 'maxLength' => 10 ), 'free_on' => array( 'type' => 'string', 'maxLength' => 10 ), 'notes' => array( 'type' => 'string', 'maxLength' => 500 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$states = array_column( $data['items'], 'state', 'id' );
+		$result = CLV_Rentals::give_back( $states, $data['date'], $data['free_on'], $data['notes'] );
+		if ( is_wp_error( $result ) ) { return $result; }
+		$next = CLV_Rentals::waiting( array_keys( $states ) );
+		return rest_ensure_response( array( 'message' => 'Devolução registrada.' . ( $next ? ' Atenção: “' . $next->product_name . '” está reservada para ' . $next->customer_name . ' a partir de ' . CLV_Rentals::day( $next->starts_on ) . '.' : '' ) ) );
 	}
 
 	public static function availability( $request ) {
 		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'from', 'until' ), 'properties' => array( 'from' => array( 'type' => 'string', 'maxLength' => 10 ), 'until' => array( 'type' => 'string', 'maxLength' => 10 ), 'except' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ) ) ) );
 		if ( is_wp_error( $data ) ) { return $data; }
 		if ( ! CLV_Rentals::is_date( $data['from'] ) || ! CLV_Rentals::is_date( $data['until'] ) || $data['from'] > $data['until'] ) { return new WP_Error( 'clva_dates', 'Confira as datas.', array( 'status' => 400 ) ); }
-		return rest_ensure_response( array( 'busy' => (object) array_map( array( 'CLV_Rentals', 'describe' ), CLV_Rentals::busy( $data['from'], $data['until'], $data['except'] ?? 0 ) ) ) );
+		$own = empty( $data['except'] ) ? null : CLV_Rentals::find( $data['except'] );
+		return rest_ensure_response( array( 'busy' => (object) array_map( array( 'CLV_Rentals', 'describe' ), CLV_Rentals::busy( $data['from'], $data['until'], $own ? wp_list_pluck( CLV_Rentals::group( $own ), 'id' ) : 0 ) ) ) );
 	}
 
 	public static function settings() {
@@ -294,7 +361,7 @@ final class CLV_Workspace {
 	}
 
 	public static function routes() {
-		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'product-bulk' => 'product_bulk', 'code-check' => 'code_check', 'category' => 'save_category', 'category-order' => 'order_categories', 'category-delete' => 'delete_category', 'product-categories' => 'assign_categories', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find', 'rental' => 'save_rental', 'rental-status' => 'rental_status', 'availability' => 'availability' ) as $route => $callback ) {
+		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'product-bulk' => 'product_bulk', 'code-check' => 'code_check', 'category' => 'save_category', 'category-order' => 'order_categories', 'category-delete' => 'delete_category', 'product-categories' => 'assign_categories', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find', 'rental' => 'save_rental', 'rental-status' => 'rental_status', 'rental-return' => 'rental_return', 'availability' => 'availability' ) as $route => $callback ) {
 			register_rest_route( CLV_Catalog::API, '/admin/' . $route, array( 'methods' => WP_REST_Server::CREATABLE, 'permission_callback' => function () { return current_user_can( CLV_Access::CAP ); }, 'callback' => array( __CLASS__, $callback ) ) );
 		}
 	}

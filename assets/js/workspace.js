@@ -219,10 +219,18 @@
       if (kind === 'category') payload = { id: Number(value('id')), name: value('name'), parent: Number(value('parent')), visible: data.has('visible') };
       if (kind === 'category-delete') payload = { id: Number(value('id')), to: Number(value('to')) };
       if (kind === 'product-categories') payload = { ids: picked(), operation: value('operation'), category: Number(value('category')), from: Number(app.querySelector('[data-picked]').dataset.from) };
-      if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates').split(',').filter(Boolean), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), rental_before: value('rental_before'), rental_after: value('rental_after') };
-      if (kind === 'rental') payload = {
-        ...Object.fromEntries(['name', 'phone', 'event_date', 'starts_on', 'ends_on', 'notes'].map((name) => [name, value(name)])),
-        id: Number(value('id')), visit: Number(value('visit')), products: numbers('products[]'),
+      if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates').split(',').filter(Boolean), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), rental_before: value('rental_before'), rental_after: value('rental_after'), rental_prep: value('rental_prep') };
+      if (kind === 'rental') {
+        const date = (name) => form.elements.namedItem(name).value;
+        payload = {
+          ...Object.fromEntries(['name', 'phone', 'notes'].map((name) => [name, value(name)])),
+          ...Object.fromEntries(['event_date', 'starts_on', 'return_on'].map((name) => [name, date(name)])),
+          id: Number(value('id')), visit: Number(value('visit')), with: Number(value('with')), prep_days: Number(date('prep_days')), products: numbers('products[]'),
+        };
+      }
+      if (kind === 'rental-return') payload = {
+        items: [...form.querySelectorAll('[data-return-list] li')].filter((row) => row.querySelector('input').checked).map((row) => ({ id: Number(row.dataset.id), state: row.querySelector('select').value })),
+        date: value('date'), free_on: value('free_on'), notes: value('notes'),
       };
       const time = value('slot') === 'other' ? value('time') : value('slot');
       if (kind === 'visit') payload = {
@@ -266,7 +274,7 @@
         if (result.id) {
           form.elements.namedItem('id').value = result.id;
         }
-        if (kind === 'product-categories') { redirect(window.location.href, result.message); return; }
+        if (kind === 'product-categories' || kind === 'rental-return') { redirect(window.location.href, result.message); return; }
         if (result.redirect) { redirect(result.redirect, result.message); return; }
         notify('success', result.message, 'Suas alterações já foram aplicadas.');
       } catch (error) {
@@ -333,26 +341,34 @@
     control.disabled = true;
     const status = control.dataset.rentalStatus;
     try {
-      if (status === 'cancelled' && !(await askConfirmation('Cancelar esta reserva?', 'A peça volta a ficar livre para outras clientes neste período.', 'Sim, cancelar reserva'))) return;
-      const result = await send('rental-status', { id: Number(control.dataset.id), status });
+      if (status === 'cancelled' && !(await askConfirmation('Cancelar esta reserva?', 'O período volta a ficar livre para outras clientes.', 'Sim, cancelar reserva'))) return;
+      const result = await send('rental-status', { ids: control.dataset.ids.split(',').map(Number), status });
       redirect(window.location.href, result.message);
     } catch (error) { notify('error', 'A alteração não foi aplicada', error.message); }
     finally { control.disabled = false; }
   }));
+  const shiftDay = (date, days) => { const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() + days); return day.toISOString().slice(0, 10); };
+  const showDate = (date) => date.split('-').reverse().join('/');
   app.querySelectorAll('form[data-save="rental"]').forEach((form) => {
     const field = (name) => form.elements.namedItem(name);
-    const [event, from, until] = ['event_date', 'starts_on', 'ends_on'].map(field);
+    const [event, from, back, prep] = ['event_date', 'starts_on', 'return_on', 'prep_days'].map(field);
+    if (event.matches(':disabled')) return;
     const note = form.querySelector('[data-rental-busy]');
+    const free = form.querySelector('[data-rental-free]');
+    const counter = form.querySelector('[data-free-count]');
     const items = [...form.querySelectorAll('[data-piece]')];
-    const move = (date, days) => { const day = new Date(`${date}T12:00:00Z`); day.setUTCDate(day.getUTCDate() + days); return day.toISOString().slice(0, 10); };
+    const own = form.dataset.products.split(',').filter(Boolean);
     let sequence = 0;
     const check = async () => {
       from.max = event.value;
-      until.min = event.value;
+      back.min = event.value;
       const current = ++sequence;
-      if (!from.value || !until.value || from.value > until.value) return;
+      if (!from.value || !back.value || from.value > back.value || !prep.checkValidity() || prep.value === '') return;
+      const until = shiftDay(back.value, Number(prep.value));
+      free.textContent = `Livre para outra cliente a partir de ${showDate(shiftDay(until, 1))}.`;
+      free.hidden = false;
       let busy;
-      try { ({ busy } = await send('availability', { from: from.value, until: until.value, except: Number(field('id').value) })); } catch { return; }
+      try { ({ busy } = await send('availability', { from: from.value, until, except: Number(field('id').value) })); } catch { return; }
       if (current !== sequence) return;
       const lost = [];
       items.forEach((item) => {
@@ -362,17 +378,93 @@
         input.disabled = Boolean(reason);
         item.querySelector('small').textContent = reason ? reason[0].toUpperCase() + reason.slice(1) : '';
       });
-      const own = busy[form.dataset.product];
-      note.textContent = own ? `Neste período a peça está ${own}.` : lost.length ? `Indisponível neste período: ${lost.join(', ')}.` : '';
+      if (items.length) {
+        const rank = (item) => { const input = item.querySelector('input'); return input.checked ? 0 : input.disabled ? 2 : 1; };
+        items[0].parentElement.append(...[...items].sort((a, b) => rank(a) - rank(b)));
+        const total = items.filter((item) => !item.querySelector('input').disabled).length;
+        counter.textContent = total === 1 ? '1 peça livre neste período.' : `${total} peças livres neste período.`;
+      }
+      const clash = own.find((id) => busy[id]);
+      note.textContent = clash ? `Neste período a peça está ${busy[clash]}.` : lost.length ? `Indisponível neste período: ${lost.join(', ')}.` : '';
       note.hidden = !note.textContent;
     };
     event.addEventListener('change', () => {
-      if (event.value) { from.value = move(event.value, -Number(form.dataset.before)); until.value = move(event.value, Number(form.dataset.after)); }
+      if (event.value) { from.value = shiftDay(event.value, -Number(form.dataset.before)); back.value = shiftDay(event.value, Number(form.dataset.after)); }
       check();
     });
-    from.addEventListener('change', check);
-    until.addEventListener('change', check);
+    [from, back, prep].forEach((input) => input.addEventListener('change', check));
     check();
+  });
+  const returnDialog = document.getElementById('clva-return');
+  if (returnDialog) {
+    const form = returnDialog.querySelector('form');
+    const [date, free, notes] = ['date', 'free_on', 'notes'].map((name) => form.elements.namedItem(name));
+    const list = form.querySelector('[data-return-list]');
+    let prep = 0;
+    let touched = false;
+    const suggest = () => {
+      free.min = date.value;
+      if (!touched && date.value) free.value = shiftDay(date.value, prep + 1);
+    };
+    date.addEventListener('change', suggest);
+    free.addEventListener('change', () => { touched = true; });
+    list.addEventListener('change', () => {
+      const boxes = [...list.querySelectorAll('input')];
+      boxes[0].setCustomValidity(boxes.some((box) => box.checked) ? '' : 'Marque pelo menos uma peça.');
+      list.querySelectorAll('li').forEach((row) => { row.querySelector('select').disabled = !row.querySelector('input').checked; });
+    });
+    app.querySelectorAll('[data-return]').forEach((control) => control.addEventListener('click', () => {
+      const data = JSON.parse(control.dataset.return);
+      form.querySelector('.clva-form-error').hidden = true;
+      list.replaceChildren(...data.items.map((item) => {
+        const row = form.querySelector('[data-return-row]').content.firstElementChild.cloneNode(true);
+        row.dataset.id = item.id;
+        row.querySelector('span').textContent = item.name;
+        row.querySelector('select').value = item.state;
+        row.querySelector('select').setAttribute('aria-label', `Como voltou: ${item.name}`);
+        row.classList.toggle('is-single', data.items.length === 1);
+        return row;
+      }));
+      prep = data.prep;
+      touched = Boolean(data.free);
+      date.value = data.date;
+      free.value = data.free;
+      notes.value = data.notes;
+      suggest();
+      control.closest('.clva-menu')?.hidePopover();
+      returnDialog.showModal();
+    }));
+  }
+  app.querySelectorAll('[data-occupancy]').forEach((board) => {
+    const { month, today } = board.dataset;
+    const total = Number(getComputedStyle(board).getPropertyValue('--days'));
+    const at = (track, event) => {
+      const box = track.getBoundingClientRect();
+      return Math.min(total, Math.max(1, Math.floor((event.clientX - box.left) / box.width * total) + 1));
+    };
+    const date = (day) => `${month}-${String(day).padStart(2, '0')}`;
+    board.querySelectorAll('[data-track]').forEach((track) => {
+      const hint = node('i', '', 'clva-occ-hint');
+      hint.hidden = true;
+      track.append(hint);
+      track.addEventListener('pointermove', (event) => {
+        const day = at(track, event);
+        hint.hidden = event.target.closest('a, .clva-occ-prep') !== null || date(day) < today;
+        hint.style.setProperty('--a', day - 1);
+      });
+      track.addEventListener('pointerleave', () => { hint.hidden = true; });
+      track.addEventListener('click', (event) => {
+        if (event.target.closest('a, .clva-occ-prep')) return;
+        const day = date(at(track, event));
+        if (day < today) return;
+        const url = new URL(board.dataset.new);
+        url.searchParams.set('peca', track.dataset.track);
+        url.searchParams.set('evento', day);
+        window.location.assign(url);
+      });
+    });
+    const now = board.querySelector('.is-today');
+    if (now && board.scrollWidth > board.clientWidth) board.scrollLeft = Math.max(0, now.offsetLeft - now.offsetWidth * 3);
   });
   const markUnsaved = (box) => {
     box.querySelector('[data-unsaved]').hidden = false;

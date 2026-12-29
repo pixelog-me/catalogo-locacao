@@ -41,6 +41,7 @@ $json = array( 'today' => $data['today'], 'visits' => (object) $data['visits'], 
 		<section class="clva-card"><div class="clva-card-h"><div><h2>Falta resolver</h2><p>Pequenas pendências da loja</p></div></div><div class="clva-links">
 			<?php $issues = array_filter( array(
 				$data['overdue'] ? array( 'clipboard-list', $plural( $data['overdue'], 'visita sem resultado', 'visitas sem resultado' ), 'Diga se a cliente fechou', $link( array( 'status' => 'overdue' ) ) ) : null,
+				$data['due'] ? array( 'calendar-check', $plural( $data['due'], 'peça sai ou volta hoje', 'peças saem ou voltam hoje' ), 'Retiradas e devoluções do dia', self::url( 'clv-rentals' ) ) : null,
 				$data['late'] ? array( 'calendar-check', $plural( $data['late'], 'devolução atrasada', 'devoluções atrasadas' ), 'A peça ainda está com a cliente', self::url( 'clv-rentals', array( 'status' => 'late' ) ) ) : null,
 				$data['no_photo'] ? array( 'image', $plural( $data['no_photo'], 'peça sem foto', 'peças sem foto' ), 'Aparece vazia no catálogo', self::url( 'clv-products', array( 'falta' => 'foto' ) ) ) : null,
 				$data['no_category'] ? array( 'category', $plural( $data['no_category'], 'peça sem categoria', 'peças sem categoria' ), 'Fica fora dos filtros do site', self::url( 'clv-products', array( 'categoria' => 'sem' ) ) ) : null,

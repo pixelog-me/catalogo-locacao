@@ -1,5 +1,15 @@
 # Novidades
 
+## 0.17.0
+
+- Reservas começa pelo dia: o que está atrasado, o que sai e o que volta hoje.
+- Calendário de ocupação, com uma linha por peça.
+- Retirada, devolução e preparo separados, com o dia real em que a peça saiu e voltou.
+- Registro de como a peça voltou, com a data em que ela fica livre.
+- Várias peças da mesma cliente em uma reserva só.
+- Lembretes de retirada, devolução e atraso prontos para o WhatsApp.
+- Escolha das peças pela foto, com as livres primeiro.
+
 ## 0.16.0
 
 - Janelas, menus, listas de opções, sanfonas e avisos abrem e fecham com suavidade, no painel e no catálogo.

@@ -150,17 +150,21 @@
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (form.dataset.busy) return;
+      if (form.dataset.uploading) { notify('info', 'As fotos ainda estão sendo enviadas', 'Espere terminar e salve de novo.'); return; }
       const kind = form.dataset.save;
       form.dispatchEvent(new Event('clva-collect'));
       const data = new FormData(form);
       const value = (name) => String(data.get(name) ?? '');
       const numbers = (name) => data.getAll(name).map(Number).filter(Number.isSafeInteger);
       let payload;
-      if (kind === 'product') payload = {
-        id: Number(value('id')), title: value('title'), description: value('description'), status: value('status'), active: data.has('active'),
-        code: value('code'), size: value('size'), color: value('color'), price: value('price'),
-        cover: Number(value('clv[cover]') || 0), gallery: value('clv[gallery]').split(',').filter(Boolean).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0), categories: numbers('categories[]'),
-      };
+      if (kind === 'product') {
+        const photos = value('photos').split(',').filter(Boolean).map(Number);
+        payload = {
+          ...Object.fromEntries(['title', 'description', 'code', 'size', 'color', 'price'].map((name) => [name, value(name)])),
+          id: Number(value('id')), status: value('situation') === 'draft' ? 'draft' : 'publish', active: value('situation') === 'site',
+          cover: photos[0] || 0, gallery: photos.slice(1), categories: numbers('categories[]'),
+        };
+      }
       if (kind === 'category') payload = { id: Number(value('id')), name: value('name'), parent: Number(value('parent')), visible: data.has('visible') };
       if (kind === 'category-delete') payload = { id: Number(value('id')), to: Number(value('to')) };
       if (kind === 'product-categories') payload = { ids: picked(), operation: value('operation'), category: Number(value('category')), from: Number(app.querySelector('[data-picked]').dataset.from) };
@@ -182,7 +186,7 @@
           kind: row.querySelector('[data-deal-kind]').value, amount: row.querySelector('[data-deal-amount]').value,
         })) : [],
       };
-      const submit = event.submitter || form.querySelector('[type="submit"]');
+      const submit = event.submitter || form.querySelector('[data-main]') || form.querySelector('[type="submit"]');
       const original = [...submit.childNodes];
       const errorBox = form.querySelector('.clva-form-error');
       errorBox.hidden = true;
@@ -200,12 +204,16 @@
         dirty.delete(form);
         form.querySelectorAll('[data-unsaved]').forEach((item) => { item.hidden = true; });
         app.querySelectorAll('.clva-toast-error').forEach((item) => item.dispatchEvent(new Event('clva-dismiss')));
+        if (kind === 'product' && event.submitter?.dataset.then === 'new') {
+          const next = new URL(form.dataset.newUrl);
+          next.searchParams.set('situacao', value('situation'));
+          if (payload.categories.length) next.searchParams.set('categorias', payload.categories.join(','));
+          redirect(next.href, `“${payload.title}” foi salva. Pode cadastrar a próxima.`);
+          return;
+        }
+        if (kind === 'product' && !payload.id) { redirect(result.edit_url, result.message); return; }
         if (result.id) {
           form.elements.namedItem('id').value = result.id;
-          if (result.edit_url) {
-            window.history.replaceState(null, '', result.edit_url);
-            app.querySelector('.clva-page-heading h1').textContent = 'Editar peça';
-          }
         }
         if (kind === 'product-categories') { redirect(window.location.href, result.message); return; }
         if (result.redirect) { redirect(result.redirect, result.message); return; }
@@ -556,7 +564,7 @@
     const count = () => {
       const total = picked().length;
       pickedBar.hidden = total === 0;
-      pickedBar.querySelector('[data-picked-count]').textContent = total === 1 ? '1 peça marcada' : `${total} peças marcadas`;
+      pickedBar.querySelector('[data-picked-count]').textContent = total === 1 ? '1 marcada' : `${total} marcadas`;
       all.checked = total === picks.length;
       all.indeterminate = total > 0 && total < picks.length;
       picks.forEach((input) => input.closest('tr').classList.toggle('is-picked', input.checked));
@@ -565,7 +573,21 @@
     picks.forEach((input) => input.addEventListener('change', count));
     all.addEventListener('change', () => mark(all.checked));
     pickedBar.querySelector('[data-pick-clear]').addEventListener('click', () => mark(false));
-    const form = document.querySelector('#clva-organize form');
+    app.querySelectorAll('[data-bulk-op]').forEach((control) => control.addEventListener('click', async () => {
+      const ids = picked();
+      const operation = control.dataset.bulkOp;
+      document.getElementById('clva-menu-picked').hidePopover?.();
+      if (operation === 'trash' && !(await askConfirmation(ids.length === 1 ? 'Mover 1 peça para a lixeira?' : `Mover ${ids.length} peças para a lixeira?`, 'Elas deixam de aparecer no site. Você pode restaurar pela aba Lixeira.', 'Sim, mover para a lixeira'))) return;
+      try {
+        const result = await send('product-bulk', { ids, operation });
+        redirect(window.location.href, result.message);
+      } catch (error) { notify('error', 'A alteração não foi aplicada', error.message); }
+    }));
+    count();
+  }
+  const organize = document.querySelector('#clva-organize form');
+  if (organize) {
+    const form = organize;
     const category = form.elements.namedItem('category');
     const explain = () => {
       const choice = form.querySelector('[name="operation"]:checked');
@@ -574,8 +596,192 @@
     };
     form.querySelectorAll('[name="operation"]').forEach((input) => input.addEventListener('change', explain));
     explain();
-    count();
   }
+  const menus = [...app.querySelectorAll('.clva-menu')];
+  menus.forEach((menu) => menu.addEventListener('beforetoggle', (event) => {
+    if (event.newState !== 'open') return;
+    const box = app.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
+    const height = menu.children.length * 40 + 14;
+    menu.style.left = `${Math.max(8, box.right - 210)}px`;
+    menu.style.top = `${box.bottom + height + 14 < window.innerHeight ? box.bottom + 6 : Math.max(8, box.top - height - 6)}px`;
+  }));
+  if (menus.length) window.addEventListener('scroll', () => menus.forEach((menu) => { if (menu.matches(':popover-open')) menu.hidePopover(); }), { passive: true });
+  const plainText = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  app.querySelectorAll('[data-known]').forEach((input) => {
+    const known = [...input.list.options].map((option) => option.value);
+    const note = document.getElementById(input.getAttribute('aria-describedby'));
+    let kept = '';
+    input.addEventListener('change', () => {
+      const typed = input.value.trim();
+      note.hidden = true;
+      if (!typed || known.includes(typed) || typed === kept) return;
+      const same = known.find((value) => plainText(value) && plainText(value) === plainText(typed));
+      if (!same) return;
+      kept = typed;
+      input.value = same;
+      note.textContent = `Usamos “${same}”, que já existe, para não repetir no site.`;
+      note.hidden = false;
+    });
+  });
+  app.querySelectorAll('[data-code]').forEach((input) => {
+    const note = document.getElementById(input.getAttribute('aria-describedby'));
+    let sequence = 0;
+    const check = async () => {
+      const current = ++sequence;
+      const code = input.value.trim();
+      note.hidden = true;
+      if (!code) return;
+      try {
+        const { title } = await send('code-check', { code, id: Number(input.form.elements.namedItem('id').value) });
+        if (current !== sequence || !title) return;
+        note.textContent = `“${title}” já usa este código.`;
+        note.hidden = false;
+      } catch { /* The code can still be saved. */ }
+    };
+    input.addEventListener('change', check);
+  });
+  app.querySelectorAll('[data-photos]').forEach((box) => {
+    const form = box.closest('form');
+    const target = box.querySelector('[name="photos"]');
+    const list = box.querySelector('[data-photo-list]');
+    const drop = box.querySelector('[data-drop]');
+    const file = drop.querySelector('input');
+    const limit = Number(box.dataset.limit);
+    const ids = () => [...list.children].map((item) => Number(item.dataset.photo)).filter(Boolean);
+    const refresh = (changed = true) => {
+      target.value = ids().join(',');
+      const items = [...list.children];
+      items.forEach((item, index) => {
+        const [before, after] = item.querySelectorAll('[data-photo-move]');
+        before.disabled = index === 0;
+        after.disabled = index === items.length - 1;
+      });
+      if (changed) dirty.add(form);
+    };
+    let dragged;
+    const attach = (item) => {
+      item.draggable = true;
+      item.querySelector('[data-photo-remove]').addEventListener('click', () => { item.remove(); refresh(); });
+      item.querySelector('[data-photo-cover]').addEventListener('click', () => { list.prepend(item); refresh(); });
+      item.querySelectorAll('[data-photo-move]').forEach((control) => control.addEventListener('click', () => {
+        const next = control.dataset.photoMove === '1' ? item.nextElementSibling : item.previousElementSibling;
+        if (!next) return;
+        next[control.dataset.photoMove === '1' ? 'after' : 'before'](item);
+        refresh();
+        (control.disabled ? control.parentElement.querySelector('button:enabled') : control)?.focus();
+      }));
+      item.addEventListener('dragstart', (event) => {
+        dragged = item;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', '');
+        requestAnimationFrame(() => item.classList.add('is-dragging'));
+      });
+      item.addEventListener('dragend', () => { item.classList.remove('is-dragging'); dragged = null; refresh(); });
+      item.addEventListener('dragover', (event) => {
+        if (!dragged) return;
+        event.preventDefault();
+        if (dragged === item) return;
+        const place = item.getBoundingClientRect();
+        const after = event.clientX > place.left + place.width / 2;
+        if ((after ? item.nextElementSibling : item.previousElementSibling) !== dragged) item[after ? 'after' : 'before'](dragged);
+      });
+    };
+    const tile = (id, source) => {
+      const item = box.querySelector('[data-photo-row]').content.firstElementChild.cloneNode(true);
+      item.dataset.photo = id;
+      item.querySelector('img').src = source;
+      attach(item);
+      list.append(item);
+      return item;
+    };
+    const prepare = async (original) => {
+      if (original.size <= Math.min(limit, 1500000)) return original;
+      const bitmap = await createImageBitmap(original, { imageOrientation: 'from-image' });
+      const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', .86));
+      return new File([blob], `${original.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' });
+    };
+    const upload = async (original) => {
+      let ready;
+      try { ready = await prepare(original); } catch { throw new Error('Não conseguimos abrir esta foto. Use JPG, PNG ou WebP.'); }
+      if (ready.size > limit) throw new Error('A foto é grande demais para este site.');
+      const body = new FormData();
+      body.append('file', ready, ready.name);
+      const title = form.elements.namedItem('title').value.trim();
+      if (title) body.append('alt_text', title);
+      const response = await fetch(box.dataset.upload, { method: 'POST', credentials: 'same-origin', headers: { 'X-WP-Nonce': app.dataset.nonce }, body });
+      let result;
+      try { result = await response.json(); } catch { throw new Error('O servidor não respondeu como esperado. Tente de novo.'); }
+      if (!response.ok) throw new Error(result.message || 'Não foi possível enviar a foto.');
+      return result;
+    };
+    let queue = Promise.resolve();
+    let waiting = 0;
+    const receive = (files) => {
+      const images = [...files].filter((item) => /^image\/(jpeg|png|webp)$/.test(item.type));
+      if (images.length < files.length) notify('error', 'Alguns arquivos ficaram de fora', 'Use fotos em JPG, PNG ou WebP.');
+      const room = 50 - list.children.length;
+      if (images.length > room) notify('error', 'Cada peça aceita até 50 fotos', 'As que passaram do limite ficaram de fora.');
+      images.slice(0, Math.max(0, room)).forEach((image) => {
+        const source = URL.createObjectURL(image);
+        const item = tile(0, source);
+        item.classList.add('is-uploading');
+        waiting += 1;
+        form.dataset.uploading = 'true';
+        queue = queue.then(async () => {
+          if (!item.isConnected) return;
+          try {
+            const result = await upload(image);
+            item.dataset.photo = result.id;
+            item.classList.remove('is-uploading');
+          } catch (error) {
+            item.remove();
+            notify('error', `A foto “${image.name}” não foi enviada`, error.message);
+          }
+        }).finally(() => {
+          waiting -= 1;
+          if (!waiting) delete form.dataset.uploading;
+          refresh();
+        });
+      });
+      refresh();
+    };
+    file.addEventListener('change', () => { receive(file.files); file.value = ''; });
+    ['dragenter', 'dragover'].forEach((name) => box.addEventListener(name, (event) => {
+      if (!event.dataTransfer.types.includes('Files')) return;
+      event.preventDefault();
+      drop.classList.add('is-over');
+    }));
+    box.addEventListener('dragleave', (event) => { if (!box.contains(event.relatedTarget)) drop.classList.remove('is-over'); });
+    box.addEventListener('drop', (event) => {
+      event.preventDefault();
+      drop.classList.remove('is-over');
+      if (event.dataTransfer.files.length) receive(event.dataTransfer.files);
+    });
+    let frame;
+    box.querySelector('[data-library]').addEventListener('click', () => {
+      if (!frame) {
+        frame = window.wp.media({ title: 'Fotos já enviadas', button: { text: 'Usar estas fotos' }, library: { type: 'image' }, multiple: 'add' });
+        frame.on('open', () => frame.state().get('selection').reset());
+        frame.on('select', () => {
+          const current = ids();
+          frame.state().get('selection').toJSON().filter((photo) => !current.includes(photo.id)).slice(0, 50 - list.children.length).forEach((photo) => tile(photo.id, photo.sizes?.medium?.url || photo.url));
+          refresh();
+        });
+      }
+      frame.open();
+    });
+    [...list.children].forEach(attach);
+    refresh(false);
+  });
   const showDay = (row, open, second) => {
     row.querySelector('[data-open]').checked = open;
     row.querySelector('.clva-hours-times').hidden = !open;

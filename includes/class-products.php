@@ -50,6 +50,25 @@ final class CLV_Products {
 		echo '<p class="description">Somente produtos publicados e ativos serão exibidos no catálogo. Selecionar uma peça para experimentar não representa reserva de locação.</p></div>';
 	}
 
+	public static function situation( $post ) {
+		if ( 'trash' === $post->post_status ) { return 'trash'; }
+		if ( 'publish' !== $post->post_status ) { return 'draft'; }
+		return '1' === get_post_meta( $post->ID, '_clv_active', true ) ? 'site' : 'off';
+	}
+
+	public static function values( $field ) {
+		global $wpdb;
+		$values = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT BINARY m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND m.meta_value <> '' AND p.post_type = %s AND p.post_status NOT IN ('trash', 'auto-draft')", '_clv_' . $field, self::TYPE ) );
+		usort( $values, function ( $a, $b ) { return strnatcasecmp( remove_accents( $a ), remove_accents( $b ) ); } );
+		return $values;
+	}
+
+	public static function with_code( $code, $except ) {
+		$code = trim( $code );
+		$ids = '' === $code ? array() : get_posts( array( 'post_type' => self::TYPE, 'post_status' => array( 'publish', 'draft', 'private', 'pending', 'future' ), 'posts_per_page' => 1, 'post__not_in' => array( $except ), 'meta_query' => array( array( 'key' => '_clv_code', 'value' => $code ) ) ) );
+		return $ids ? $ids[0] : null;
+	}
+
 	public static function images( $post ) {
 		$cover = (int) get_post_meta( $post->ID, '_thumbnail_id', true );
 		$gallery = (array) get_post_meta( $post->ID, '_clv_gallery', true );

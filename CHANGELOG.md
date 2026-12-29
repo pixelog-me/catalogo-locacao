@@ -1,5 +1,15 @@
 # Novidades
 
+## 0.15.0
+
+- Fotos em um lugar só: envie várias de uma vez, mude a ordem e escolha a capa. Fotos grandes são reduzidas antes do envio.
+- Situação da peça em uma escolha: no site, fora do site ou rascunho.
+- Sugestões de cor e tamanho, e aviso quando o código já está em uso.
+- Duplicar peça e salvar já abrindo a próxima.
+- Busca por código e filtros de categoria, cor, tamanho e fotos.
+- Lista mostra se a peça está livre, reservada ou com a cliente.
+- Colocar no site, tirar do site ou mandar para a lixeira várias peças de uma vez.
+
 ## 0.14.0
 
 - Categorias com subcategorias, na ordem que a loja escolher.

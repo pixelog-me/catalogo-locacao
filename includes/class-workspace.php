@@ -26,10 +26,7 @@ final class CLV_Workspace {
 		wp_enqueue_style( 'clva-workspace', CLV_URL . 'assets/css/workspace.css', array(), CLV_VERSION );
 		wp_enqueue_script( 'clva-workspace', CLV_URL . 'assets/js/workspace.js', array(), CLV_VERSION, true );
 		if ( isset( $_GET['page'] ) && in_array( $_GET['page'], array( 'clv', 'clv-stats' ), true ) ) { wp_enqueue_script( 'clva-panel', CLV_URL . 'assets/js/panel.js', array(), CLV_VERSION, true ); }
-		if ( isset( $_GET['page'] ) && 'clv-products' === $_GET['page'] ) {
-			wp_enqueue_media();
-			wp_enqueue_script( 'clv-admin', CLV_URL . 'assets/js/admin.js', array( 'media-views' ), CLV_VERSION, true );
-		}
+		if ( isset( $_GET['page'] ) && 'clv-products' === $_GET['page'] && ( isset( $_GET['edit'] ) || isset( $_GET['new'] ) ) ) { wp_enqueue_media(); }
 	}
 
 	public static function url( $page, $args = array() ) {
@@ -45,6 +42,8 @@ final class CLV_Workspace {
 			'calendar' => '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
 			'settings' => '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
 			'arrow' => '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+			'ellipsis' => '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+			'copy' => '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
 			'grip' => '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
 			'link' => '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
 			'chevron-up' => '<path d="m18 15-6-6-6 6"/>',
@@ -147,7 +146,7 @@ final class CLV_Workspace {
 
 	public static function products() {
 		$is_editor = isset( $_GET['edit'] ) || isset( $_GET['new'] );
-		self::start( 'clv-products', $is_editor ? ( isset( $_GET['edit'] ) ? 'Editar peça' : 'Nova peça' ) : 'Peças', $is_editor ? '' : 'Tudo o que aparece no catálogo do site.' );
+		self::start( 'clv-products', $is_editor ? ( isset( $_GET['edit'] ) ? 'Editar peça' : 'Nova peça' ) : 'Peças', $is_editor ? '' : 'O acervo da loja, dentro e fora do site.' );
 		if ( $is_editor ) {
 			$id = isset( $_GET['edit'] ) && is_scalar( $_GET['edit'] ) ? absint( $_GET['edit'] ) : 0;
 			$product = $id ? get_post( $id ) : null;
@@ -155,24 +154,47 @@ final class CLV_Workspace {
 				echo '<div class="clva-alert">Peça não encontrada. Volte para a lista de peças.</div>';
 			} else {
 				$tree = CLV_Categories::tree();
-				$selected = $id ? wp_get_object_terms( $id, CLV_Products::CATEGORY, array( 'fields' => 'ids' ) ) : array();
+				$source = $product;
+				if ( ! $id && isset( $_GET['copiar'] ) && is_scalar( $_GET['copiar'] ) ) {
+					$copy = get_post( absint( $_GET['copiar'] ) );
+					if ( $copy && CLV_Products::TYPE === $copy->post_type && 'trash' !== $copy->post_status ) { $source = $copy; }
+				}
+				$selected = $source ? wp_get_object_terms( $source->ID, CLV_Products::CATEGORY, array( 'fields' => 'ids' ) ) : ( isset( $_GET['categorias'] ) && is_string( $_GET['categorias'] ) ? wp_parse_id_list( $_GET['categorias'] ) : array() );
+				if ( is_wp_error( $selected ) ) { $selected = array(); }
+				$asked = isset( $_GET['situacao'] ) && in_array( $_GET['situacao'], array( 'site', 'off', 'draft' ), true ) ? $_GET['situacao'] : 'draft';
+				$situation = $id ? CLV_Products::situation( $product ) : $asked;
+				$colors = CLV_Products::values( 'color' );
+				$sizes = CLV_Products::values( 'size' );
 				include CLV_PATH . 'templates/admin/product-form.php';
 			}
 		} else {
 			$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
 			$status = isset( $_GET['status'] ) && is_string( $_GET['status'] ) ? sanitize_key( $_GET['status'] ) : 'all';
-			if ( ! in_array( $status, array( 'all', 'publish', 'draft', 'trash' ), true ) ) { $status = 'all'; }
+			if ( ! in_array( $status, array( 'all', 'site', 'off', 'draft', 'trash' ), true ) ) { $status = 'all'; }
 			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
 			$issue = isset( $_GET['falta'] ) && 'foto' === $_GET['falta'] ? 'foto' : '';
 			$tree = CLV_Categories::tree();
 			$loose = 'sem' === ( $_GET['categoria'] ?? '' ) || 'categoria' === ( $_GET['falta'] ?? '' );
 			$category = ! $loose && isset( $_GET['categoria'] ) && is_scalar( $_GET['categoria'] ) ? absint( $_GET['categoria'] ) : 0;
 			if ( ! isset( $tree[ $category ] ) ) { $category = 0; }
-			$filter = 'foto' === $issue ? array( 'meta_query' => array( array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ) ) ) : array();
+			$filter = array( 'meta_query' => array() );
+			$colors = CLV_Products::values( 'color' );
+			$sizes = CLV_Products::values( 'size' );
+			$chosen = function ( $key, $values ) {
+				$value = isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ? wp_unslash( $_GET[ $key ] ) : '';
+				return in_array( $value, $values, true ) ? $value : '';
+			};
+			$color = $chosen( 'cor', $colors );
+			$size = $chosen( 'tamanho', $sizes );
+			if ( $issue ) { $filter['meta_query'][] = array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ); }
+			foreach ( array( 'color' => $color, 'size' => $size ) as $key => $value ) { if ( '' !== $value ) { $filter['meta_query'][] = array( 'key' => '_clv_' . $key, 'value' => $value ); } }
+			if ( 'site' === $status ) { $filter['meta_query'][] = array( 'key' => '_clv_active', 'value' => '1' ); }
+			if ( 'off' === $status ) { $filter['meta_query'][] = array( 'relation' => 'OR', array( 'key' => '_clv_active', 'value' => '1', 'compare' => '!=' ), array( 'key' => '_clv_active', 'compare' => 'NOT EXISTS' ) ); }
 			if ( $loose ) { $filter['tax_query'] = array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ); }
 			if ( $category ) { $filter['tax_query'] = array( array( 'taxonomy' => CLV_Products::CATEGORY, 'field' => 'term_id', 'terms' => CLV_Categories::branch( $category, $tree ), 'include_children' => false ) ); }
-			$kept = array_filter( array( 'q' => $search, 'falta' => $issue, 'categoria' => $loose ? 'sem' : $category ) );
-			$query = new WP_Query( array( 'post_type' => CLV_Products::TYPE, 'post_status' => 'all' === $status ? array( 'publish', 'draft', 'private', 'pending', 'future' ) : $status, 's' => $search, 'posts_per_page' => 40, 'paged' => $page, 'orderby' => 'modified', 'order' => 'DESC' ) + $filter );
+			$kept = array_filter( array( 'q' => $search, 'falta' => $issue, 'categoria' => $loose ? 'sem' : ( $category ?: '' ), 'cor' => $color, 'tamanho' => $size ), 'strlen' );
+			$query = new WP_Query( array( 'post_type' => CLV_Products::TYPE, 'post_status' => array( 'all' => array( 'publish', 'draft', 'private', 'pending', 'future' ), 'site' => 'publish', 'off' => 'publish', 'draft' => array( 'draft', 'private', 'pending', 'future' ), 'trash' => 'trash' )[ $status ], 'clv_panel' => true, 's' => $search, 'posts_per_page' => 40, 'paged' => $page, 'orderby' => 'modified', 'order' => 'DESC' ) + $filter );
+			$availability = CLV_Rentals::availability( wp_list_pluck( $query->posts, 'ID' ) );
 			include CLV_PATH . 'templates/admin/products.php';
 		}
 		self::end();
@@ -272,7 +294,7 @@ final class CLV_Workspace {
 	}
 
 	public static function routes() {
-		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'category' => 'save_category', 'category-order' => 'order_categories', 'category-delete' => 'delete_category', 'product-categories' => 'assign_categories', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find', 'rental' => 'save_rental', 'rental-status' => 'rental_status', 'availability' => 'availability' ) as $route => $callback ) {
+		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'product-bulk' => 'product_bulk', 'code-check' => 'code_check', 'category' => 'save_category', 'category-order' => 'order_categories', 'category-delete' => 'delete_category', 'product-categories' => 'assign_categories', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find', 'rental' => 'save_rental', 'rental-status' => 'rental_status', 'availability' => 'availability' ) as $route => $callback ) {
 			register_rest_route( CLV_Catalog::API, '/admin/' . $route, array( 'methods' => WP_REST_Server::CREATABLE, 'permission_callback' => function () { return current_user_can( CLV_Access::CAP ); }, 'callback' => array( __CLASS__, $callback ) ) );
 		}
 	}
@@ -321,17 +343,54 @@ final class CLV_Workspace {
 	public static function product_state( $request ) {
 		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'operation' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'operation' => array( 'type' => 'string', 'enum' => array( 'trash', 'restore', 'activate', 'deactivate' ) ) ) ) );
 		if ( is_wp_error( $data ) ) { return $data; }
-		$post = get_post( $data['id'] );
-		if ( ! $post || CLV_Products::TYPE !== $post->post_type || ! current_user_can( 'edit_post', $post->ID ) ) { return new WP_Error( 'clva_product', 'Peça não encontrada.', array( 'status' => 404 ) ); }
-		$operation = $data['operation'];
-		if ( 'restore' === $operation && 'trash' !== $post->post_status || 'restore' !== $operation && 'trash' === $post->post_status ) { return new WP_Error( 'clva_state', 'A situação da peça mudou. Atualize a lista.', array( 'status' => 409 ) ); }
-		if ( 'trash' === $operation ) {
-			if ( ! defined( 'EMPTY_TRASH_DAYS' ) || EMPTY_TRASH_DAYS < 1 ) { return new WP_Error( 'clva_trash', 'A lixeira está desativada no WordPress. Nenhuma peça foi excluída.', array( 'status' => 409 ) ); }
-			if ( ! current_user_can( 'delete_post', $post->ID ) || ! wp_trash_post( $post->ID ) ) { return new WP_Error( 'clva_trash', 'Não foi possível mover a peça para a lixeira.', array( 'status' => 500 ) ); }
-		} elseif ( 'restore' === $operation ) {
-			if ( ! wp_untrash_post( $post->ID ) ) { return new WP_Error( 'clva_restore', 'Não foi possível restaurar a peça.', array( 'status' => 500 ) ); }
-		} else { update_post_meta( $post->ID, '_clv_active', 'activate' === $operation ? '1' : '0' ); }
-		return rest_ensure_response( array( 'message' => array( 'trash' => 'Peça movida para a lixeira.', 'restore' => 'Peça restaurada como rascunho.', 'activate' => 'Peça ativada no catálogo.', 'deactivate' => 'Peça desativada no catálogo.' )[ $operation ] ) );
+		$post = self::changeable( $data['id'], $data['operation'] );
+		$result = is_wp_error( $post ) ? $post : self::change( $post, $data['operation'] );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'message' => array( 'trash' => 'Peça movida para a lixeira.', 'restore' => 'Peça restaurada como rascunho.', 'activate' => 'A peça está no site.', 'deactivate' => 'A peça saiu do site.' )[ $data['operation'] ] ) );
+	}
+
+	public static function product_bulk( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'ids', 'operation' ), 'properties' => array( 'ids' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ), 'operation' => array( 'type' => 'string', 'enum' => array( 'trash', 'activate', 'deactivate' ) ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$posts = array();
+		foreach ( array_unique( $data['ids'] ) as $id ) {
+			$post = self::changeable( $id, $data['operation'] );
+			if ( is_wp_error( $post ) ) { return $post; }
+			$posts[] = $post;
+		}
+		foreach ( $posts as $post ) {
+			$result = self::change( $post, $data['operation'] );
+			if ( is_wp_error( $result ) ) { return $result; }
+		}
+		$count = count( $posts );
+		$message = array( 'trash' => array( '1 peça foi para a lixeira.', '%d peças foram para a lixeira.' ), 'activate' => array( '1 peça está no site.', '%d peças estão no site.' ), 'deactivate' => array( '1 peça saiu do site.', '%d peças saíram do site.' ) )[ $data['operation'] ];
+		return rest_ensure_response( array( 'message' => sprintf( $message[ 1 === $count ? 0 : 1 ], $count ) ) );
+	}
+
+	private static function changeable( $id, $operation ) {
+		$post = get_post( $id );
+		if ( ! $post || CLV_Products::TYPE !== $post->post_type || ! current_user_can( 'edit_post', $post->ID ) ) { return new WP_Error( 'clva_product', 'Peça não encontrada. Atualize a lista.', array( 'status' => 404 ) ); }
+		if ( ( 'restore' === $operation ) !== ( 'trash' === $post->post_status ) ) { return new WP_Error( 'clva_state', 'A situação da peça mudou. Atualize a lista.', array( 'status' => 409 ) ); }
+		if ( 'trash' === $operation && ( ! defined( 'EMPTY_TRASH_DAYS' ) || EMPTY_TRASH_DAYS < 1 ) ) { return new WP_Error( 'clva_trash', 'A lixeira está desativada no WordPress. Nenhuma peça foi excluída.', array( 'status' => 409 ) ); }
+		return $post;
+	}
+
+	private static function change( $post, $operation ) {
+		if ( 'trash' === $operation ) { return current_user_can( 'delete_post', $post->ID ) && wp_trash_post( $post->ID ) ? true : new WP_Error( 'clva_trash', 'Não foi possível mover a peça para a lixeira.', array( 'status' => 500 ) ); }
+		if ( 'restore' === $operation ) { return wp_untrash_post( $post->ID ) ? true : new WP_Error( 'clva_restore', 'Não foi possível restaurar a peça.', array( 'status' => 500 ) ); }
+		if ( 'activate' === $operation && 'publish' !== $post->post_status ) {
+			$result = wp_update_post( array( 'ID' => $post->ID, 'post_status' => 'publish' ), true );
+			if ( is_wp_error( $result ) ) { return new WP_Error( 'clva_state', 'Não foi possível colocar a peça no site.', array( 'status' => 500 ) ); }
+		}
+		update_post_meta( $post->ID, '_clv_active', 'activate' === $operation ? '1' : '0' );
+		return true;
+	}
+
+	public static function code_check( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'code', 'id' ), 'properties' => array( 'code' => array( 'type' => 'string', 'maxLength' => 100 ), 'id' => array( 'type' => 'integer', 'minimum' => 0 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$post = CLV_Products::with_code( sanitize_text_field( $data['code'] ), $data['id'] );
+		return rest_ensure_response( array( 'title' => $post ? $post->post_title : '' ) );
 	}
 
 	public static function day( $request ) {

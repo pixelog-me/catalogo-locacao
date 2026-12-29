@@ -176,7 +176,7 @@ final class CLV_Catalog {
 
 	/** Scoped SQL filters also support searching a product by its code. */
 	public static function search( $search, $query ) {
-		if ( ! $query->get( 'clv_catalog' ) || '' === (string) $query->get( 's' ) ) {
+		if ( ( ! $query->get( 'clv_catalog' ) && ! $query->get( 'clv_panel' ) ) || '' === (string) $query->get( 's' ) ) {
 			return $search;
 		}
 		global $wpdb;
@@ -185,7 +185,7 @@ final class CLV_Catalog {
 			$like = '%' . $wpdb->esc_like( $term ) . '%';
 			$parts[] = $wpdb->prepare( "({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} clv_code WHERE clv_code.post_id = {$wpdb->posts}.ID AND clv_code.meta_key = '_clv_code' AND clv_code.meta_value LIKE %s))", $like, $like, $like );
 		}
-		return ' AND (' . implode( ' AND ', $parts ) . ") AND {$wpdb->posts}.post_password = '' ";
+		return ' AND (' . implode( ' AND ', $parts ) . ')' . ( $query->get( 'clv_catalog' ) ? " AND {$wpdb->posts}.post_password = '' " : ' ' );
 	}
 
 	public static function only_visible( $where, $query ) {

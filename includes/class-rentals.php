@@ -101,6 +101,31 @@ final class CLV_Rentals {
 		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE product_id = %d AND (status = 'out' OR (status IN ('reserved', 'returned') AND ends_on >= %s)) ORDER BY starts_on ASC, id ASC LIMIT 20", $product, current_time( 'Y-m-d' ) ) );
 	}
 
+	public static function availability( $products ) {
+		global $wpdb;
+		$free = array( 'Livre', 'clva-status-active', '' );
+		$out = array_fill_keys( $products, $free );
+		if ( ! $products ) { return $out; }
+		$today = current_time( 'Y-m-d' );
+		$rank = array( 'out' => 3, 'reserved' => 2, 'returned' => 1 );
+		$best = array();
+		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE product_id IN (' . implode( ',', array_map( 'absint', $products ) ) . ") AND (status = 'out' OR (status IN ('reserved', 'returned') AND ends_on >= %s)) ORDER BY starts_on ASC, id ASC", $today ) ) as $rental ) {
+			$id = (int) $rental->product_id;
+			$now = 'out' === $rental->status || $rental->starts_on <= $today;
+			if ( ! $now ) {
+				if ( 'reserved' === $rental->status && ! isset( $best[ $id ] ) && '' === $out[ $id ][2] ) { $out[ $id ][2] = 'Reservada: ' . self::period( $rental ); }
+				continue;
+			}
+			if ( isset( $best[ $id ] ) && $best[ $id ] >= $rank[ $rental->status ] ) { continue; }
+			$best[ $id ] = $rank[ $rental->status ];
+			$until = 'até ' . self::day( $rental->ends_on );
+			if ( 'returned' === $rental->status ) { $out[ $id ] = array( 'Em preparo', 'clva-visit-completed', $until ); }
+			elseif ( self::is_late( $rental ) ) { $out[ $id ] = array( 'Devolução atrasada', 'clva-visit-cancelled', 'Era ' . $until ); }
+			else { $badge = self::badge( $rental ); $out[ $id ] = array( $badge[0], 'clva-visit-' . $badge[1], $until ); }
+		}
+		return $out;
+	}
+
 	public static function late_count() {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::table() . " WHERE status = 'out' AND ends_on < %s", current_time( 'Y-m-d' ) ) );

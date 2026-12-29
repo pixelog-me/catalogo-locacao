@@ -1,5 +1,13 @@
 # Novidades
 
+## 0.19.0
+
+- Cor da peça com bolinha, igual ao filtro do site, e com opção de criar cores novas escolhendo o tom.
+- Mais de uma cor e mais de um tamanho na mesma peça.
+- Tamanhos em botões, na ordem certa também no site.
+- Prévia de como a peça fica no site e aviso do que falta no cadastro.
+- Títulos das páginas sem subtítulo.
+
 ## 0.18.0
 
 - Agendamentos começa pelo que precisa de atenção: pedidos, visitas de hoje e visitas sem resultado.

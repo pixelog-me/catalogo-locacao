@@ -1,6 +1,15 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 $meta = function ( $key ) use ( $source ) { return $source ? (string) get_post_meta( $source->ID, '_clv_' . $key, true ) : ''; };
+$my_colors = $source ? CLV_Products::listed( $source->ID, 'color' ) : array();
+$my_sizes = $source ? CLV_Products::listed( $source->ID, 'size' ) : array();
+$known = array();
+foreach ( array_merge( $colors, array_keys( CLV_Products::palette() ) ) as $index => $name ) {
+	$key = CLV_Products::plain( $name );
+	if ( ! isset( $known[ $key ] ) ) { $known[ $key ] = array( 'name' => $name, 'tone' => CLV_Products::tone( $name ), 'used' => $index < count( $colors ) ); }
+}
+$chips = array_map( function ( $name ) { return array( 'name' => $name, 'tone' => CLV_Products::tone( $name ) ); }, $my_colors );
+$size_options = CLV_Products::split( array_merge( $sizes, $my_sizes, array( '34', '36', '38', '40', '42', '44', '46', '48', '50', 'PP', 'P', 'M', 'G', 'GG' ) ), 'size' );
 $photos = $id ? array_values( array_filter( array_unique( array_map( 'absint', array_merge( array( get_post_meta( $id, '_thumbnail_id', true ) ), (array) get_post_meta( $id, '_clv_gallery', true ) ) ) ), 'wp_attachment_is_image' ) ) : array();
 $tile = function ( $photo = 0 ) { ?>
 	<li data-photo="<?php echo esc_attr( $photo ); ?>"><?php echo $photo ? wp_get_attachment_image( $photo, 'medium', false, array( 'alt' => '', 'draggable' => 'false', 'loading' => 'lazy' ) ) : '<img alt="" draggable="false">'; ?><b>Capa</b><button class="clva-photo-cover" type="button" data-photo-cover>Virar capa</button><button class="clva-photo-remove" type="button" data-photo-remove aria-label="Remover foto" title="Remover foto"><?php echo self::icon( 'x' ); ?></button><span><button type="button" data-photo-move="-1" aria-label="Mover foto para antes" title="Mover para antes"><?php echo self::icon( 'chevron-left' ); ?></button><button type="button" data-photo-move="1" aria-label="Mover foto para depois" title="Mover para depois"><?php echo self::icon( 'chevron-right' ); ?></button></span></li>
@@ -30,10 +39,17 @@ $tile = function ( $photo = 0 ) { ?>
 				<div class="clva-field-grid">
 					<div class="clva-field"><label for="clva-code">Código</label><input type="text" maxlength="100" id="clva-code" name="code" value="<?php echo esc_attr( $id ? $meta( 'code' ) : '' ); ?>" placeholder="O mesmo da etiqueta" autocomplete="off" data-code aria-describedby="clva-code-note"><p class="clva-help clva-taken" id="clva-code-note" role="status" hidden></p></div>
 					<div class="clva-field"><label for="clva-price">Preço do aluguel (R$)</label><input type="number" min="0" max="99999999.99" step="0.01" id="clva-price" name="price" value="<?php echo esc_attr( $meta( 'price' ) ); ?>" placeholder="Vazio mostra “Sob consulta”"></div>
-					<?php foreach ( array( 'color' => array( 'Cor', $colors, 'Ex.: Off white' ), 'size' => array( 'Tamanho', $sizes, 'Ex.: 38 ou M' ) ) as $key => $field ) : ?>
-					<div class="clva-field"><label for="clva-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $field[0] ); ?></label><input type="text" maxlength="100" id="clva-<?php echo esc_attr( $key ); ?>" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $meta( $key ) ); ?>" placeholder="<?php echo esc_attr( $field[2] ); ?>" autocomplete="off" list="clva-list-<?php echo esc_attr( $key ); ?>" data-known aria-describedby="clva-<?php echo esc_attr( $key ); ?>-note"><datalist id="clva-list-<?php echo esc_attr( $key ); ?>"><?php foreach ( $field[1] as $value ) : ?><option value="<?php echo esc_attr( $value ); ?>"></option><?php endforeach; ?></datalist><p class="clva-help" id="clva-<?php echo esc_attr( $key ); ?>-note" role="status" hidden></p></div>
-					<?php endforeach; ?>
 				</div>
+				<div class="clva-field" data-colors data-known="<?php echo esc_attr( wp_json_encode( array_values( $known ) ) ); ?>">
+					<label for="clva-color">Cor</label>
+					<input type="hidden" name="colors" value="<?php echo esc_attr( wp_json_encode( $chips ) ); ?>">
+					<div class="clva-combo"><ul data-chips></ul><input type="text" id="clva-color" maxlength="100" autocomplete="off" placeholder="Escolha ou escreva" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="clva-color-list" aria-describedby="clva-color-note"><div class="clva-color-list" id="clva-color-list" role="listbox" aria-label="Cores" hidden></div></div>
+					<p class="clva-help" id="clva-color-note" role="status" data-color-note>As cores viram filtro no site. Dá para colocar mais de uma.</p>
+				</div>
+				<fieldset class="clva-field" data-sizes><legend>Tamanho</legend>
+					<div class="clva-size-grid" data-size-list><?php foreach ( $size_options as $size ) : ?><label><input type="checkbox" name="sizes[]" value="<?php echo esc_attr( $size ); ?>" <?php checked( in_array( $size, $my_sizes, true ) ); ?>><span><?php echo esc_html( $size ); ?></span></label><?php endforeach; ?></div>
+					<div class="clva-size-new"><input type="text" maxlength="100" aria-label="Outro tamanho" placeholder="Outro tamanho" autocomplete="off"><button class="clva-button clva-button-outline" type="button">Adicionar</button></div>
+				</fieldset>
 				<div class="clva-field"><label for="clva-description">Descrição</label><textarea rows="5" maxlength="20000" id="clva-description" name="description" placeholder="Tecido, detalhes e acabamento"><?php echo esc_textarea( html_entity_decode( $source->post_content ?? '', ENT_QUOTES, 'UTF-8' ) ); ?></textarea></div>
 			</section>
 		</div>
@@ -47,6 +63,11 @@ $tile = function ( $photo = 0 ) { ?>
 				<div class="clva-panel-heading"><h2>Categorias</h2></div>
 				<div class="clva-check-list"><?php foreach ( $tree as $category ) : ?><label <?php if ( $category['parent'] ) : ?>class="clva-sub"<?php endif; ?>><input type="checkbox" name="categories[]" value="<?php echo esc_attr( $category['id'] ); ?>" <?php checked( in_array( $category['id'], $selected, true ) ); ?>> <span><?php echo esc_html( $category['name'] ); ?><?php if ( $category['concealed'] ) : ?> <small>(escondida do site)</small><?php endif; ?></span></label><?php endforeach; ?></div>
 				<a class="clva-text-link" href="<?php echo esc_url( self::url( 'clv-categories' ) ); ?>">Gerenciar categorias <?php echo self::icon( 'arrow' ); ?></a>
+			</section>
+			<section class="clva-panel clva-preview" data-preview>
+				<div class="clva-panel-heading"><h2>Como fica no site</h2></div>
+				<div class="clva-preview-card"><i data-preview-photo><?php echo self::icon( 'image' ); ?></i><strong data-preview-name></strong><small data-preview-meta></small><b data-preview-price></b></div>
+				<p class="clva-missing" role="status" data-missing></p>
 			</section>
 			<?php if ( $id ) : $rentals = CLV_Rentals::of_product( $id ); ?>
 			<section class="clva-panel">

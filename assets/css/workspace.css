@@ -633,6 +633,43 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-slot small { display: block; font-size: 11px; opacity: .85; }
 .clva-app .clva-free-slot { display: block; margin-bottom: 6px; padding: 5px 9px; border: 1px dashed var(--line-2); border-radius: var(--rb); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; transition: background-color .2s, border-color .2s, color .2s; }
 .clva-app .clva-free-slot:hover { border: 1px solid var(--p-ink); background: var(--p-soft); color: var(--ink); }
+.clva-tone { display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(18 20 24 / .16); }
+.clva-tone.is-empty { background: repeating-linear-gradient(135deg, #cfd3da 0 2px, #fff 2px 5px); }
+.clva-combo { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 42px; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--card); cursor: text; transition: border-color .2s; }
+.clva-combo:hover { border-color: var(--faint); }
+.clva-combo:focus-within { border-color: var(--p-ink); box-shadow: inset 0 0 0 1px var(--p-ink); }
+.clva-combo ul { display: contents; }
+.clva-app .clva-combo > input[type="text"], .clva-app .clva-combo > input[type="text"]:focus { flex: 1; width: auto; min-width: 190px; min-height: 30px; padding: 0 6px; border: 0; outline: 0; background: none; }
+.clva-combo li { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 2px 0 7px; border-radius: var(--rb); background: var(--soft); color: var(--ink); font-size: 13px; font-weight: 500; animation: clva-in .22s var(--ease); }
+.clva-app .clva-combo li label { position: relative; display: grid; margin: 0; cursor: pointer; }
+.clva-app .clva-combo li input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.clva-combo li label:hover .clva-tone, .clva-combo li label:focus-within .clva-tone { box-shadow: inset 0 0 0 1px rgb(18 20 24 / .16), 0 0 0 2px var(--card), 0 0 0 3.5px var(--p-ink); }
+.clva-combo li button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer; }
+.clva-combo li button:hover { background: rgb(18 20 24 / .08); color: var(--ink); }
+.clva-color-list { position: absolute; inset: calc(100% + 6px) -1px auto; z-index: 25; max-height: 300px; padding: 6px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--card); box-shadow: 0 12px 32px -12px rgb(18 20 24 / .35); overflow-y: auto; scrollbar-width: thin; }
+.clva-app .clva-color-list p { padding: 8px 10px 4px; color: var(--muted); font-size: 12px; }
+.clva-color-list div { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--rb); color: var(--ink); cursor: pointer; }
+.clva-app .clva-color-list div > span { color: inherit; }
+.clva-color-list div:is(:hover, [aria-selected="true"]) { background: var(--soft); }
+.clva-size-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+.clva-app .clva-size-grid label { position: relative; margin: 0; }
+.clva-app .clva-size-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.clva-app .clva-size-grid span { display: grid; place-items: center; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--rb); color: var(--ink); font-weight: 500; transition: background-color .2s, border-color .2s, color .2s; }
+.clva-size-grid input:hover + span { border-color: var(--p-ink); background: var(--p-soft); }
+.clva-app .clva-size-grid input:checked + span { border-color: var(--p); background: var(--p); color: var(--on); }
+.clva-size-grid input:focus-visible + span { outline: 2px solid var(--p-ink); outline-offset: 2px; }
+.clva-size-new { display: flex; gap: 8px; max-width: 320px; margin-top: 10px; }
+.clva-app .clva-size-new input { flex: 1; width: 0; }
+.clva-field > legend { margin-bottom: 6px; color: var(--ink); font-weight: 500; }
+.clva-preview-card { max-width: 190px; margin: 0 auto; }
+.clva-preview-card > i { display: grid; place-items: center; aspect-ratio: 2 / 3; border-radius: 10px; background: var(--soft); color: var(--faint); overflow: hidden; }
+.clva-preview-card img { width: 100%; height: 100%; object-fit: cover; }
+.clva-preview-card strong { display: block; margin-top: 12px; color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; }
+.clva-preview-card small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+.clva-preview-card b { display: block; margin-top: 8px; color: var(--ink); font-size: 14px; }
+.clva-app .clva-missing { margin-top: 16px; padding: 11px 13px; border-radius: 8px; background: #fdf1dc; color: #8a4b08; font-size: 13px; }
+.clva-app .clva-missing.is-done { background: #e4f4ea; color: #166534; }
+.clva-tones i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(18 20 24 / .16); vertical-align: -1px; }
 .clva-confirm, .clva-confirm::backdrop, .clva-app .clva-menu { opacity: 0; transition: opacity .2s ease-out, translate .2s ease-out, filter .2s ease-out, overlay .2s allow-discrete, display .2s allow-discrete; }
 .clva-confirm { translate: 0 10px; filter: blur(4px); }
 .clva-app .clva-menu { translate: 0 -6px; filter: blur(3px); }

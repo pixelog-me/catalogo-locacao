@@ -2,8 +2,6 @@
   'use strict';
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const FAILED = 'Não foi possível carregar as peças. Verifique a conexão e tente novamente.';
-  // Only names we can represent faithfully get a swatch; others show text alone.
-  const SWATCHES = { branco: '#ffffff', 'off white': '#f6f1e6', 'off-white': '#f6f1e6', marfim: '#f4ecd8', pérola: '#efe8dc', champanhe: '#ecd9b8', nude: '#e3c1a8', bege: '#dcc7a5', dourado: '#c9a24b', prata: '#c3c6cb', cinza: '#8f9299', chumbo: '#55585e', preto: '#1c1a1b', marrom: '#6b4530', vermelho: '#b3202c', marsala: '#7c2f3a', vinho: '#65304c', rosa: '#eba9bd', rosé: '#dfa9a3', pink: '#e3187a', lilás: '#c9b3e0', lavanda: '#b9addd', roxo: '#6b3c8f', azul: '#3563b5', 'azul marinho': '#1c2a4d', 'azul royal': '#2445b8', 'azul serenity': '#a3bbdc', 'azul tiffany': '#81d1c9', verde: '#3f7d4f', esmeralda: '#0f7355', amarelo: '#f2cf4a', laranja: '#e57f2e', coral: '#f0816b', pêssego: '#f6c3a4' };
 
   const text = (tag, value, className = '') => {
     const element = document.createElement(tag);
@@ -413,7 +411,7 @@
             option.dataset.parent = categories.get(value).parent;
             option.classList.add('clv-option-sub');
           }
-          const swatch = key === 'color' && SWATCHES[label.trim().toLocaleLowerCase('pt-BR')];
+          const swatch = key === 'color' && data.tones?.[label];
           if (swatch) {
             const dot = text('span', '', 'clv-swatch');
             dot.style.backgroundColor = swatch;

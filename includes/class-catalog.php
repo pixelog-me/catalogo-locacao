@@ -167,7 +167,7 @@ final class CLV_Catalog {
 			'id' => (int) $post->ID,
 			'name' => html_entity_decode( wp_strip_all_tags( $post->post_title ), ENT_QUOTES, 'UTF-8' ),
 			'description' => html_entity_decode( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), ENT_QUOTES, 'UTF-8' ),
-			'code' => get_post_meta( $post->ID, '_clv_code', true ), 'size' => get_post_meta( $post->ID, '_clv_size', true ), 'color' => get_post_meta( $post->ID, '_clv_color', true ),
+			'code' => get_post_meta( $post->ID, '_clv_code', true ), 'size' => implode( ', ', CLV_Products::sort_sizes( CLV_Products::listed( $post->ID, 'size' ) ) ), 'color' => implode( ', ', CLV_Products::listed( $post->ID, 'color' ) ),
 			'price' => '' === $price ? null : $price,
 			'categories' => array_values( array_map( function ( $item ) { return array( 'id' => $item['id'], 'name' => $item['name'] ); }, CLV_Categories::visible( CLV_Categories::of( $post ) ) ) ),
 			'images' => $images,
@@ -212,6 +212,8 @@ final class CLV_Catalog {
 		foreach ( array( 'size', 'color' ) as $field ) {
 			$out[ $field . 's' ] = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT m.meta_value FROM {$wpdb->postmeta} m WHERE m.meta_key = %s AND m.meta_value <> '' AND m.post_id IN (SELECT p.ID $visibility) ORDER BY m.meta_value ASC", '_clv_' . $field ) );
 		}
+		$out['sizes'] = CLV_Products::sort_sizes( $out['sizes'] );
+		$out['tones'] = (object) array_filter( array_combine( $out['colors'], array_map( array( 'CLV_Products', 'tone' ), $out['colors'] ) ) );
 		$used = array_flip( $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT tt.term_id FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tt.taxonomy = %s", CLV_Products::CATEGORY ) . " AND tr.object_id IN (SELECT p.ID $visibility)" ) );
 		$out['categories'] = array();
 		foreach ( CLV_Categories::visible() as $item ) {

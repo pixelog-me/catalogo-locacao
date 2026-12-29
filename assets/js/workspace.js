@@ -34,7 +34,7 @@
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const ease = 'cubic-bezier(.22, .61, .36, 1)';
   const running = new WeakMap();
-  const floats = '.clva-found, .clva-picked';
+  const floats = '.clva-found, .clva-picked, .clva-color-list';
   const reveals = '.clva-recipients, .clva-hours-times, .clva-hours-times [data-second], .clva-unsaved, .clva-form-error, .clva-taken, .clva-help, .clva-add-email, [data-other-time], [data-result-for], [data-deal-name], .clva-dialog-form .clva-field';
   const play = (element, frames, duration, done) => {
     running.get(element)?.cancel();
@@ -209,10 +209,12 @@
       const numbers = (name) => data.getAll(name).map(Number).filter(Number.isSafeInteger);
       let payload;
       if (kind === 'product') {
+        const chosenColors = JSON.parse(value('colors'));
         const photos = value('photos').split(',').filter(Boolean).map(Number);
         payload = {
-          ...Object.fromEntries(['title', 'description', 'code', 'size', 'color', 'price'].map((name) => [name, value(name)])),
+          ...Object.fromEntries(['title', 'description', 'code', 'price'].map((name) => [name, value(name)])),
           id: Number(value('id')), status: value('situation') === 'draft' ? 'draft' : 'publish', active: value('situation') === 'site',
+          colors: chosenColors.map((color) => color.name), sizes: data.getAll('sizes[]'), tones: Object.fromEntries(chosenColors.filter((color) => color.tone).map((color) => [color.name, color.tone])),
           cover: photos[0] || 0, gallery: photos.slice(1), categories: numbers('categories[]'),
         };
       }
@@ -754,21 +756,171 @@
   }));
   if (menus.length) window.addEventListener('scroll', () => menus.forEach((menu) => { if (menu.matches(':popover-open')) menu.hidePopover(); }), { passive: true });
   const plainText = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-  app.querySelectorAll('[data-known]').forEach((input) => {
-    const known = [...input.list.options].map((option) => option.value);
-    const note = document.getElementById(input.getAttribute('aria-describedby'));
-    let kept = '';
-    input.addEventListener('change', () => {
-      const typed = input.value.trim();
-      note.hidden = true;
-      if (!typed || known.includes(typed) || typed === kept) return;
-      const same = known.find((value) => plainText(value) && plainText(value) === plainText(typed));
-      if (!same) return;
-      kept = typed;
-      input.value = same;
-      note.textContent = `Usamos “${same}”, que já existe, para não repetir no site.`;
-      note.hidden = false;
+  app.querySelectorAll('[data-colors]').forEach((box) => {
+    const form = box.closest('form');
+    const target = box.querySelector('[name="colors"]');
+    const input = box.querySelector('#clva-color');
+    const chips = box.querySelector('[data-chips]');
+    const list = box.querySelector('.clva-color-list');
+    const note = box.querySelector('[data-color-note]');
+    const help = note.textContent;
+    const known = JSON.parse(box.dataset.known);
+    let colors = JSON.parse(target.value);
+    let active = -1;
+    const dot = (tone) => { const mark = node('i', '', tone ? 'clva-tone' : 'clva-tone is-empty'); if (tone) mark.style.setProperty('--c', tone); return mark; };
+    const same = (a, b) => (plainText(a) || a) === (plainText(b) || b);
+    const guess = (name) => {
+      const words = name.split(/[\s/-]+/).map(plainText);
+      return known.find((color) => color.tone && words.includes(plainText(color.name)))?.tone || '';
+    };
+    const save = () => {
+      target.value = JSON.stringify(colors);
+      dirty.add(form);
+      form.dispatchEvent(new Event('clva-preview'));
+    };
+    const close = () => { list.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+    const draw = () => {
+      chips.replaceChildren(...colors.map((color) => {
+        const item = node('li', '');
+        const label = node('label', '');
+        const picker = document.createElement('input');
+        picker.type = 'color';
+        picker.value = color.tone || '#cccccc';
+        picker.setAttribute('aria-label', `Tom de ${color.name}`);
+        label.title = 'Mudar o tom';
+        let mark = dot(color.tone);
+        label.append(picker, mark);
+        picker.addEventListener('input', () => {
+          color.tone = picker.value;
+          const next = dot(color.tone);
+          mark.replaceWith(next);
+          mark = next;
+          note.textContent = `Este tom vale para todas as peças na cor ${color.name}.`;
+          save();
+        });
+        const remove = node('button', '×');
+        remove.type = 'button';
+        remove.setAttribute('aria-label', `Tirar ${color.name}`);
+        remove.addEventListener('click', () => { colors = colors.filter((other) => other !== color); note.textContent = help; draw(); save(); input.focus(); });
+        item.append(label, node('span', color.name), remove);
+        return item;
+      }));
+    };
+    const add = (text) => {
+      const name = text.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+      input.value = '';
+      close();
+      if (!name) return;
+      if (colors.some((color) => same(color.name, name))) return;
+      if (colors.length >= 10) { note.textContent = 'Cada peça aceita até 10 cores.'; return; }
+      const match = known.find((color) => same(color.name, name));
+      const color = match ? { name: match.name, tone: match.tone } : { name: name[0].toLocaleUpperCase('pt-BR') + name.slice(1), tone: guess(name) };
+      colors.push(color);
+      note.textContent = match && match.tone ? help : color.tone ? `“${color.name}” é uma cor nova. Clique na bolinha para acertar o tom.` : `Clique na bolinha para escolher o tom de “${color.name}”. Sem o tom, o site mostra só o nome.`;
+      draw();
+      save();
+    };
+    const choices = () => [...list.children].filter((item) => item.matches('[role="option"]'));
+    const mark = (index) => {
+      const items = choices();
+      if (!items.length) return;
+      active = (index + items.length) % items.length;
+      items.forEach((item, position) => item.setAttribute('aria-selected', String(position === active)));
+      items[active].scrollIntoView({ block: 'nearest' });
+      input.setAttribute('aria-activedescendant', items[active].id);
+    };
+    const show = () => {
+      const typed = plainText(input.value);
+      const free = known.filter((color) => !colors.some((other) => same(other.name, color.name)) && plainText(color.name).includes(typed));
+      const option = (label, name, tone, index) => {
+        const item = node('div', '');
+        item.id = `clva-color-${index}`;
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', 'false');
+        item.append(dot(tone), node('span', label));
+        item.addEventListener('pointerdown', (event) => event.preventDefault());
+        item.addEventListener('click', () => { add(name); input.focus(); });
+        return item;
+      };
+      const used = free.filter((color) => color.used);
+      const others = free.filter((color) => !color.used);
+      const items = [];
+      if (used.length) items.push(node('p', 'Já usadas'), ...used.map((color, index) => option(color.name, color.name, color.tone, index)));
+      if (others.length) items.push(node('p', used.length ? 'Outras cores' : 'Cores'), ...others.map((color, index) => option(color.name, color.name, color.tone, used.length + index)));
+      const text = input.value.trim();
+      if (text && !known.some((color) => same(color.name, text)) && !colors.some((color) => same(color.name, text))) items.push(option(`Criar “${text}”`, text, guess(text), free.length));
+      active = -1;
+      list.replaceChildren(...items);
+      list.scrollTop = 0;
+      list.hidden = !items.length;
+      input.setAttribute('aria-expanded', String(!list.hidden));
+    };
+    input.addEventListener('focus', () => { if (input.matches(':focus-visible')) show(); });
+    input.addEventListener('click', show);
+    input.addEventListener('input', () => { if (input.value.includes(',')) add(input.value); else show(); });
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); if (list.hidden) show(); mark(active + (event.key === 'ArrowDown' ? 1 : active < 0 ? 0 : -1)); }
+      if (event.key === 'Enter') { event.preventDefault(); if (active >= 0) choices()[active].click(); else add(input.value); }
+      if (event.key === 'Escape' && !list.hidden) { event.stopPropagation(); close(); }
+      if (event.key === 'Backspace' && !input.value && colors.length) { colors.pop(); draw(); save(); show(); }
     });
+    input.addEventListener('blur', () => { if (input.value.trim()) add(input.value); close(); });
+    box.querySelector('.clva-combo').addEventListener('click', (event) => { if (event.target.matches('.clva-combo, [data-chips]')) input.focus(); });
+    form.addEventListener('clva-collect', () => { if (input.value.trim()) add(input.value); });
+    draw();
+  });
+  app.querySelectorAll('[data-sizes]').forEach((box) => {
+    const form = box.closest('form');
+    const list = box.querySelector('[data-size-list]');
+    const input = box.querySelector('.clva-size-new input');
+    const add = () => {
+      const names = input.value.split(',').map((name) => name.trim()).filter(Boolean);
+      input.value = '';
+      names.forEach((name) => {
+        let option = [...list.querySelectorAll('input')].find((item) => (plainText(item.value) || item.value) === (plainText(name) || name));
+        if (!option) {
+          const label = node('label', '');
+          option = document.createElement('input');
+          Object.assign(option, { type: 'checkbox', name: 'sizes[]', value: name });
+          label.append(option, node('span', name));
+          resize(list, () => list.append(label));
+        }
+        option.checked = true;
+      });
+      if (names.length) { dirty.add(form); form.dispatchEvent(new Event('clva-preview')); }
+    };
+    box.querySelector('.clva-size-new button').addEventListener('click', () => { add(); input.focus(); });
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); add(); } });
+    form.addEventListener('clva-collect', add);
+  });
+  app.querySelectorAll('[data-preview]').forEach((box) => {
+    const form = box.closest('form');
+    const part = (name) => box.querySelector(`[data-preview-${name}]`);
+    const empty = part('photo').firstElementChild;
+    const missing = box.querySelector('[data-missing]');
+    const text = (name) => form.elements.namedItem(name).value.trim();
+    const paint = () => {
+      const source = form.querySelector('[data-photo-list] li:not([inert]) img');
+      const colors = JSON.parse(form.elements.namedItem('colors').value).map((color) => color.name);
+      const sizes = [...form.querySelectorAll('[name="sizes[]"]:checked')].map((item) => item.value);
+      const code = text('code');
+      const price = Number(text('price').replace(',', '.'));
+      if (source) {
+        const current = part('photo').querySelector('img') || document.createElement('img');
+        current.alt = '';
+        if (current.src !== source.src) { current.removeAttribute('srcset'); current.src = source.src; }
+        if (!current.isConnected) part('photo').replaceChildren(current);
+      } else part('photo').replaceChildren(empty);
+      part('name').textContent = text('title') || 'Nome da peça';
+      part('meta').textContent = [code && `Cód. ${code}`, sizes.length && `Tam. ${sizes.join(', ')}`, colors.join(', ')].filter(Boolean).join(' · ');
+      part('price').textContent = text('price') === '' || Number.isNaN(price) ? 'Preço sob consulta' : price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      const lacks = [!source && 'foto', !form.querySelector('[name="categories[]"]:checked') && 'categoria', !colors.length && 'cor', !sizes.length && 'tamanho', !code && 'código'].filter(Boolean);
+      const last = lacks.pop();
+      missing.textContent = last ? `Ainda falta: ${lacks.length ? `${lacks.join(', ')} e ` : ''}${last}. Dá para salvar assim mesmo.` : 'Cadastro completo.';
+      missing.classList.toggle('is-done', !last);
+    };
+    ['input', 'change', 'clva-preview'].forEach((name) => form.addEventListener(name, paint));
+    paint();
   });
   app.querySelectorAll('[data-code]').forEach((input) => {
     const note = document.getElementById(input.getAttribute('aria-describedby'));
@@ -804,6 +956,7 @@
         after.disabled = index === items.length - 1;
       });
       if (changed) dirty.add(form);
+      form.dispatchEvent(new Event('clva-preview'));
     };
     let dragged;
     const attach = (item) => {

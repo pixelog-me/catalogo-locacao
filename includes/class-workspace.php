@@ -146,7 +146,7 @@ final class CLV_Workspace {
 
 	public static function products() {
 		$is_editor = isset( $_GET['edit'] ) || isset( $_GET['new'] );
-		self::start( 'clv-products', $is_editor ? ( isset( $_GET['edit'] ) ? 'Editar peça' : 'Nova peça' ) : 'Peças', $is_editor ? '' : 'O acervo da loja, dentro e fora do site.' );
+		self::start( 'clv-products', $is_editor ? ( isset( $_GET['edit'] ) ? 'Editar peça' : 'Nova peça' ) : 'Peças', '' );
 		if ( $is_editor ) {
 			$id = isset( $_GET['edit'] ) && is_scalar( $_GET['edit'] ) ? absint( $_GET['edit'] ) : 0;
 			$product = $id ? get_post( $id ) : null;
@@ -201,7 +201,7 @@ final class CLV_Workspace {
 	}
 
 	public static function categories() {
-		self::start( 'clv-categories', 'Categorias', 'Elas viram os filtros do catálogo no site.' );
+		self::start( 'clv-categories', 'Categorias', '' );
 		$tree = CLV_Categories::tree();
 		$summary = CLV_Categories::summary( $tree );
 		$loose = ( new WP_Query( array( 'post_type' => CLV_Products::TYPE, 'post_status' => array( 'publish', 'draft', 'private', 'pending', 'future' ), 'posts_per_page' => 1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ) ) ) )->found_posts;
@@ -254,7 +254,7 @@ final class CLV_Workspace {
 		$visit = $id ? CLV_Appointments::find( $id ) : null;
 		$new = ! $id && isset( $_GET['new'] );
 		$editing = $visit && isset( $_GET['editar'] );
-		self::start( 'clv-appointments', $new ? 'Nova visita' : ( $visit ? $visit->customer_name : 'Agendamentos' ), $new ? 'Para quem marcou por WhatsApp, telefone ou na loja.' : ( $visit ? CLV_Appointments::soon( $visit->starts_at ) : 'Quem vem, quem veio e quem espera resposta.' ) );
+		self::start( 'clv-appointments', $new ? 'Nova visita' : ( $visit ? $visit->customer_name : 'Agendamentos' ), $visit ? CLV_Appointments::soon( $visit->starts_at ) : '' );
 		if ( $new || $editing ) {
 			$products = get_posts( array( 'post_type' => CLV_Products::TYPE, 'post_status' => 'publish', 'posts_per_page' => 500, 'orderby' => 'title', 'order' => 'ASC' ) );
 			if ( $editing ) {
@@ -289,7 +289,7 @@ final class CLV_Workspace {
 	public static function rentals() {
 		$id = isset( $_GET['view'] ) && is_scalar( $_GET['view'] ) ? absint( $_GET['view'] ) : 0;
 		$new = ! $id && isset( $_GET['new'] );
-		self::start( 'clv-rentals', $new ? 'Nova reserva' : ( $id ? 'Reserva' : 'Reservas' ), $new ? 'A peça fica bloqueada para outras clientes no período.' : ( $id ? '' : 'O que sai, o que volta e o que está livre.' ) );
+		self::start( 'clv-rentals', $new ? 'Nova reserva' : ( $id ? 'Reserva' : 'Reservas' ), '' );
 		if ( $new || $id ) {
 			$rental = $id ? CLV_Rentals::find( $id ) : null;
 			if ( $id && ! $rental ) {
@@ -406,7 +406,7 @@ final class CLV_Workspace {
 	}
 
 	public static function settings() {
-		self::start( 'clv-settings', 'Configurações', 'Horários, reservas, dias fechados e avisos.' );
+		self::start( 'clv-settings', 'Configurações', '' );
 		$s = CLV_Settings::get();
 		include CLV_PATH . 'templates/admin/settings.php';
 		self::end();
@@ -428,10 +428,11 @@ final class CLV_Workspace {
 
 	/** Validate all fields before changing posts, metadata or taxonomy links. */
 	public static function save_product( $request ) {
-		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'title', 'description', 'status', 'active', 'code', 'size', 'color', 'price', 'cover', 'gallery', 'categories' ), 'properties' => array(
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'title', 'description', 'status', 'active', 'code', 'price', 'cover', 'gallery', 'categories' ), 'properties' => array(
 			'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'title' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 190 ),
 			'description' => array( 'type' => 'string', 'maxLength' => 20000 ), 'status' => array( 'type' => 'string', 'enum' => array( 'publish', 'draft' ) ), 'active' => array( 'type' => 'boolean' ),
 			'code' => array( 'type' => 'string', 'maxLength' => 100 ), 'size' => array( 'type' => 'string', 'maxLength' => 100 ), 'color' => array( 'type' => 'string', 'maxLength' => 100 ),
+			'colors' => array( 'type' => 'array', 'maxItems' => 10, 'items' => array( 'type' => 'string', 'maxLength' => 100 ) ), 'sizes' => array( 'type' => 'array', 'maxItems' => 20, 'items' => array( 'type' => 'string', 'maxLength' => 100 ) ), 'tones' => array( 'type' => 'object' ),
 			'price' => array( 'type' => 'string', 'pattern' => '^(?:|\d{1,8}(?:[.,]\d{1,2})?)$' ), 'cover' => array( 'type' => 'integer', 'minimum' => 0 ),
 			'gallery' => array( 'type' => 'array', 'maxItems' => 50, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ), 'categories' => array( 'type' => 'array', 'maxItems' => 50, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
 		) ) );
@@ -449,7 +450,11 @@ final class CLV_Workspace {
 		}
 		$id = wp_insert_post( wp_slash( array( 'ID' => $id, 'post_type' => CLV_Products::TYPE, 'post_title' => $title, 'post_content' => wp_kses_post( $data['description'] ), 'post_status' => $data['status'] ) ), true );
 		if ( is_wp_error( $id ) ) { return $id; }
-		foreach ( array( 'code', 'size', 'color' ) as $key ) { update_post_meta( $id, '_clv_' . $key, wp_slash( sanitize_text_field( $data[ $key ] ) ) ); }
+		update_post_meta( $id, '_clv_code', wp_slash( sanitize_text_field( $data['code'] ) ) );
+		$colors = CLV_Products::split( $data['colors'] ?? ( $data['color'] ?? '' ), 'color' );
+		CLV_Products::store_list( $id, 'color', $colors );
+		CLV_Products::store_list( $id, 'size', CLV_Products::split( $data['sizes'] ?? ( $data['size'] ?? '' ), 'size' ) );
+		if ( ! empty( $data['tones'] ) ) { CLV_Products::save_tones( $data['tones'], $colors ); }
 		if ( '' === $data['price'] ) { delete_post_meta( $id, '_clv_price' ); } else { update_post_meta( $id, '_clv_price', number_format( (float) str_replace( ',', '.', $data['price'] ), 2, '.', '' ) ); }
 		update_post_meta( $id, '_clv_active', $data['active'] ? '1' : '0' );
 		update_post_meta( $id, '_clv_gallery', array_values( array_unique( $data['gallery'] ) ) );

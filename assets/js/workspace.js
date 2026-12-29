@@ -235,7 +235,7 @@
       const time = value('slot') === 'other' ? value('time') : value('slot');
       if (kind === 'visit') payload = {
         ...Object.fromEntries(['name', 'phone', 'email', 'source', 'event_type', 'event_date', 'event_place', 'notes', 'date'].map((name) => [name, value(name)])),
-        time, products: numbers('products[]'), force: false,
+        id: Number(value('id')), time, products: numbers('products[]'), force: false,
       };
       if (kind === 'reschedule') payload = { id: Number(value('id')), date: value('date'), time, force: false };
       if (kind === 'result') payload = {
@@ -330,7 +330,7 @@
     const status = control.dataset.visitStatus;
     try {
       if (status === 'cancelled' && !(await askConfirmation('Cancelar esta visita?', 'O horário volta a ficar livre para outras clientes. Se a confirmação para a cliente estiver ligada, ela recebe um aviso por e-mail.', 'Sim, cancelar visita'))) return;
-      if ('hasResult' in control.dataset && !(await askConfirmation('Voltar para confirmado?', 'O resultado registrado nesta visita será apagado, com as peças, os valores e as reservas.', 'Sim, apagar resultado'))) return;
+      if ('hasResult' in control.dataset && !(await askConfirmation('Voltar para confirmada?', 'O resultado registrado nesta visita será apagado, com as peças, os valores e as reservas.', 'Sim, apagar resultado'))) return;
       const result = await send('appointment-status', { id: Number(control.dataset.id), status });
       redirect(window.location.href, result.message);
     } catch (error) { notify('error', 'A alteração não foi aplicada', error.message); }
@@ -978,6 +978,7 @@
     const other = box.querySelector('[data-other-time]');
     const time = other.querySelector('input');
     let sequence = 0;
+    let preset = box.dataset.time;
     const choose = () => {
       other.hidden = slot.value !== 'other';
       time.required = slot.value === 'other';
@@ -1000,7 +1001,28 @@
       if (current !== sequence) return;
       slot.replaceChildren(option('', first), ...times.map((value) => option(value, value)), option('other', 'Outro horário'));
       slot.disabled = false;
+      if (preset) { slot.value = times.includes(preset) ? preset : 'other'; time.value = preset; preset = ''; choose(); }
     });
+    if (date.value) date.dispatchEvent(new Event('change'));
+  });
+  app.querySelectorAll('form[data-save="visit"]').forEach((form) => {
+    const event = form.elements.namedItem('event_date');
+    const pieces = [...form.querySelectorAll('[data-try]')];
+    let sequence = 0;
+    const check = async () => {
+      const current = ++sequence;
+      let busy = {};
+      if (event.value && event.checkValidity()) {
+        try { ({ busy } = await send('availability', { from: shiftDay(event.value, -Number(form.dataset.before)), until: shiftDay(event.value, Number(form.dataset.after)) })); } catch { return; }
+      }
+      if (current !== sequence) return;
+      pieces.forEach((piece) => {
+        const reason = busy[piece.querySelector('input').value];
+        piece.querySelector('small').textContent = reason ? `Na data do evento: ${reason}` : '';
+      });
+    };
+    event.addEventListener('change', check);
+    check();
   });
   app.querySelectorAll('[data-filter-list]').forEach((input) => {
     const items = [...document.getElementById(input.dataset.filterList).children];
@@ -1055,7 +1077,7 @@
     refresh();
   });
   app.querySelector('[data-auto-open]')?.showModal();
-  app.querySelectorAll('[data-open-dialog]').forEach((control) => control.addEventListener('click', () => document.getElementById(control.dataset.openDialog).showModal()));
+  app.querySelectorAll('[data-open-dialog]').forEach((control) => control.addEventListener('click', () => { control.closest('.clva-menu')?.hidePopover(); document.getElementById(control.dataset.openDialog).showModal(); }));
   app.querySelectorAll('[data-close-dialog]').forEach((control) => control.addEventListener('click', () => control.closest('dialog').close()));
   app.querySelectorAll('.clva-dialog').forEach((dialog) => dialog.addEventListener('close', () => dirty.delete(dialog.querySelector('form'))));
   app.querySelectorAll('[data-submit-on-change]').forEach((control) => control.addEventListener('change', () => control.form.submit()));

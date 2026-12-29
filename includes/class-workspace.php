@@ -209,16 +209,67 @@ final class CLV_Workspace {
 		self::end();
 	}
 
+	private static function visit_views( $current ) {
+		echo '<nav class="clva-tabs" aria-label="Modo de ver">';
+		foreach ( array( 'list' => array( 'Lista', array() ), 'week' => array( 'Semana', array( 'ver' => 'semana' ) ) ) as $key => $view ) { echo '<a ' . ( $key === $current ? 'aria-current="page" ' : '' ) . 'href="' . esc_url( self::url( 'clv-appointments', $view[1] ) ) . '">' . esc_html( $view[0] ) . '</a>'; }
+		echo '</nav>';
+	}
+
+	private static function visit_photos( $products ) {
+		echo '<span class="clva-stack">';
+		foreach ( array_slice( $products ?: array( 0 ), 0, 3 ) as $product ) { echo '<span class="clva-product-photo">' . ( ( $product ? wp_get_attachment_image( (int) get_post_meta( $product, '_thumbnail_id', true ), 'thumbnail', false, array( 'alt' => '' ) ) : '' ) ?: self::icon( 'box' ) ) . '</span>'; }
+		echo '</span>';
+	}
+
+	private static function visit_actions( $visit, $place ) {
+		$top = 'topo' === $place;
+		$class = $top ? 'clva-button' : ( 'lista' === $place ? 'clva-text-link' : 'clva-button clva-button-outline clva-button-s' );
+		$url = self::url( 'clv-appointments', array( 'view' => $visit->id ) );
+		$next = CLV_Booking::next_statuses( $visit );
+		$link = function ( $label, $target, $class ) { return '<a class="' . esc_attr( $class ) . '" href="' . esc_url( $target ) . '">' . esc_html( $label ) . '</a>'; };
+		$change = function ( $status, $label, $class ) use ( $visit ) { return '<button class="' . esc_attr( $class ) . '" type="button" data-visit-status="' . esc_attr( $status ) . '" data-id="' . (int) $visit->id . '"' . ( 'completed' === $visit->status && $visit->outcome ? ' data-has-result' : '' ) . '>' . esc_html( $label ) . '</button>'; };
+		$result = function ( $label ) use ( $top, $class, $url, $link ) { return $top ? '<button class="' . esc_attr( $class ) . '" type="button" data-open-dialog="clva-result">' . esc_html( $label ) . '</button>' : $link( $label, add_query_arg( 'resultado', 1, $url ), $class ); };
+		if ( in_array( 'missed', $next, true ) ) { echo $result( 'Compareceu' ); }
+		elseif ( 'pending' === $visit->status ) { echo $change( 'confirmed', $top ? 'Confirmar visita' : 'Confirmar', $class ); }
+		elseif ( 'completed' === $visit->status && ! $visit->outcome ) { echo $result( 'Registrar resultado' ); }
+		elseif ( 'completed' === $visit->status && 'deciding' === $visit->outcome ) { echo $result( $top ? 'Atualizar resultado' : 'Atualizar' ); }
+		elseif ( 'confirmed' === $visit->status && CLV_Deals::can_register( $visit ) ) { echo $result( 'Compareceu' ); }
+		elseif ( ! $top ) { echo $link( 'Abrir', $url, $class ); }
+		$message = CLV_Appointments::message( $visit );
+		$menu = array();
+		if ( in_array( 'missed', $next, true ) ) { $menu[] = $change( 'missed', 'Não veio', '' ); }
+		$menu[] = '<a href="' . esc_url( $message[1] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $message[0] ) . '</a>';
+		if ( ! $top ) { $menu[] = $link( 'Abrir visita', $url, '' ); }
+		$menu[] = $link( 'Editar dados', add_query_arg( 'editar', 1, $url ), '' );
+		if ( in_array( $visit->status, array( 'pending', 'confirmed', 'missed' ), true ) ) { $menu[] = $top ? '<button type="button" data-open-dialog="clva-reschedule">Remarcar</button>' : $link( 'Remarcar', add_query_arg( 'remarcar', 1, $url ), '' ); }
+		if ( in_array( $visit->status, array( 'completed', 'missed' ), true ) ) { $menu[] = $change( 'confirmed', 'Voltar para confirmada', '' ); }
+		if ( 'cancelled' === $visit->status ) { $menu[] = $change( 'pending', 'Reabrir visita', '' ); }
+		if ( in_array( 'cancelled', $next, true ) ) { $menu[] = $change( 'cancelled', 'Cancelar visita', 'is-danger' ); }
+		$id = 'clva-visit-menu-' . $place . '-' . (int) $visit->id;
+		echo '<button class="clva-more-button" type="button" popovertarget="' . esc_attr( $id ) . '" aria-label="' . esc_attr( 'Mais ações: ' . $visit->customer_name ) . '" title="Mais ações">' . self::icon( 'ellipsis' ) . '</button><div class="clva-menu" id="' . esc_attr( $id ) . '" popover>' . implode( '', $menu ) . '</div>';
+	}
+
 	public static function appointments() {
-		self::start( 'clv-appointments', isset( $_GET['new'] ) ? 'Nova visita' : 'Agendamentos', isset( $_GET['new'] ) ? 'Para quem marcou por WhatsApp, telefone ou na loja.' : 'Todas as visitas, do pedido ao resultado.' );
 		$id = isset( $_GET['view'] ) && is_scalar( $_GET['view'] ) ? absint( $_GET['view'] ) : 0;
-		if ( isset( $_GET['new'] ) ) {
+		$visit = $id ? CLV_Appointments::find( $id ) : null;
+		$new = ! $id && isset( $_GET['new'] );
+		$editing = $visit && isset( $_GET['editar'] );
+		self::start( 'clv-appointments', $new ? 'Nova visita' : ( $visit ? $visit->customer_name : 'Agendamentos' ), $new ? 'Para quem marcou por WhatsApp, telefone ou na loja.' : ( $visit ? CLV_Appointments::soon( $visit->starts_at ) : 'Quem vem, quem veio e quem espera resposta.' ) );
+		if ( $new || $editing ) {
 			$products = get_posts( array( 'post_type' => CLV_Products::TYPE, 'post_status' => 'publish', 'posts_per_page' => 500, 'orderby' => 'title', 'order' => 'ASC' ) );
+			if ( $editing ) {
+				$missing = array_diff( array_map( 'intval', wp_list_pluck( $visit->products, 'product_id' ) ), wp_list_pluck( $products, 'ID' ) );
+				foreach ( $missing as $product ) { $products[] = get_post( $product ) ?: new WP_Post( (object) array( 'ID' => $product, 'post_title' => array_column( $visit->products, 'product_name', 'product_id' )[ $product ] ) ); }
+			}
 			include CLV_PATH . 'templates/admin/visit-form.php';
 		} elseif ( $id ) {
-			$visit = CLV_Appointments::find( $id );
 			$deals = CLV_Deals::of( $id );
 			if ( $visit ) { include CLV_PATH . 'templates/admin/appointment.php'; } else { echo '<div class="clva-alert">Agendamento não encontrado. Volte para a lista de agendamentos.</div>'; }
+		} elseif ( isset( $_GET['ver'] ) && 'semana' === $_GET['ver'] ) {
+			$day = isset( $_GET['dia'] ) && CLV_Rentals::is_date( $_GET['dia'] ) ? $_GET['dia'] : current_time( 'Y-m-d' );
+			$monday = ( new DateTimeImmutable( $day, wp_timezone() ) )->modify( 'monday this week' );
+			$week = CLV_Booking::week( $monday );
+			include CLV_PATH . 'templates/admin/appointments-week.php';
 		} else {
 			$choice = function ( $key, $allowed, $default ) {
 				$value = isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ? sanitize_key( $_GET[ $key ] ) : $default;
@@ -229,6 +280,7 @@ final class CLV_Workspace {
 			$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
 			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
 			$result = CLV_Appointments::search( $status, $period, $search, $page );
+			$desk = CLV_Appointments::desk();
 			include CLV_PATH . 'templates/admin/appointments.php';
 		}
 		self::end();
@@ -469,13 +521,14 @@ final class CLV_Workspace {
 	public static function save_visit( $request ) {
 		$text = function ( $max ) { return array( 'type' => 'string', 'maxLength' => $max ); };
 		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'name', 'phone', 'email', 'source', 'event_type', 'event_date', 'event_place', 'notes', 'date', 'time', 'products', 'force' ), 'properties' => array(
-			'name' => $text( 190 ), 'phone' => $text( 40 ), 'email' => $text( 190 ), 'source' => $text( 40 ), 'event_type' => $text( 40 ), 'event_date' => $text( 10 ), 'event_place' => $text( 190 ), 'notes' => $text( 1000 ), 'date' => $text( 10 ), 'time' => $text( 5 ), 'force' => array( 'type' => 'boolean' ),
+			'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => $text( 190 ), 'phone' => $text( 40 ), 'email' => $text( 190 ), 'source' => $text( 40 ), 'event_type' => $text( 40 ), 'event_date' => $text( 10 ), 'event_place' => $text( 190 ), 'notes' => $text( 1000 ), 'date' => $text( 10 ), 'time' => $text( 5 ), 'force' => array( 'type' => 'boolean' ),
 			'products' => array( 'type' => 'array', 'maxItems' => 50, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
 		) ) );
 		if ( is_wp_error( $data ) ) { return $data; }
-		$id = CLV_Booking::schedule( $data );
+		$editing = ! empty( $data['id'] );
+		$id = $editing ? CLV_Booking::edit( $data['id'], $data ) : CLV_Booking::schedule( $data );
 		if ( is_wp_error( $id ) ) { return $id; }
-		return rest_ensure_response( array( 'message' => 'Visita agendada e confirmada.', 'redirect' => self::url( 'clv-appointments', array( 'view' => $id ) ) ) );
+		return rest_ensure_response( array( 'message' => $editing ? 'Dados da visita atualizados.' : 'Visita agendada e confirmada.', 'redirect' => self::url( 'clv-appointments', array( 'view' => $id ) ) ) );
 	}
 
 	public static function reschedule( $request ) {

@@ -396,7 +396,7 @@ final class CLV_Rentals {
 	public static function reminder( $rows ) {
 		$rental = $rows[0];
 		if ( ! $rental->customer_phone || ! in_array( $rental->status, array( 'reserved', 'out' ), true ) ) { return null; }
-		$hello = 'Oi, ' . strtok( $rental->customer_name, ' ' ) . '! Aqui é da ' . html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ) . '. ';
+		$hello = 'Oi, ' . CLV_Appointments::first_name( $rental->customer_name ) . '! Aqui é da ' . html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ) . '. ';
 		$names = self::names( $rows );
 		$today = current_time( 'Y-m-d' );
 		$date = 'out' === $rental->status ? $rental->return_on : $rental->starts_on;

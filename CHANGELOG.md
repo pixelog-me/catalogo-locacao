@@ -1,5 +1,15 @@
 # Novidades
 
+## 0.18.0
+
+- Agendamentos começa pelo que precisa de atenção: pedidos, visitas de hoje e visitas sem resultado.
+- Semana: visitas e horários livres lado a lado, com um clique para marcar.
+- Editar os dados e as peças de uma visita já marcada.
+- Mensagens prontas de WhatsApp para confirmar, lembrar, remarcar e retomar o contato.
+- Peças escolhidas pela foto, com aviso do que já está reservado na data do evento.
+- Outras visitas da mesma cliente aparecem na ficha.
+- Botões das listas alinhados.
+
 ## 0.17.0
 
 - Reservas começa pelo dia: o que está atrasado, o que sai e o que volta hoje.

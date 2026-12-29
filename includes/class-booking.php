@@ -252,6 +252,55 @@ final class CLV_Booking {
 		return array( 'open' => (bool) self::open_ranges( $day, $settings ), 'times' => $times );
 	}
 
+	public static function week( DateTimeImmutable $monday ) {
+		global $wpdb;
+		$settings = CLV_Settings::get();
+		$end = $monday->modify( '+7 days' );
+		$busy = self::occupied( $monday->modify( '-1 day' ), $end->modify( '+1 day' ) );
+		$visits = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}clv_appointments WHERE status <> 'cancelled' AND starts_at >= %s AND starts_at < %s ORDER BY starts_at ASC, id ASC", self::utc( $monday ), self::utc( $end ) ) );
+		$now = new DateTimeImmutable( 'now', wp_timezone() );
+		$week = array();
+		for ( $day = $monday; $day < $end; $day = $day->modify( '+1 day' ) ) {
+			$items = array();
+			foreach ( self::day_slots( $day, $settings ) as $slot ) {
+				if ( $slot[0] >= $now && self::is_free( $slot[0], $slot[1], $busy, $settings ) ) { $items[] = array( 'time' => $slot[0]->format( 'H:i' ), 'visit' => null ); }
+			}
+			$week[ $day->format( 'Y-m-d' ) ] = array( 'open' => (bool) self::open_ranges( $day, $settings ), 'items' => $items );
+		}
+		foreach ( $visits as $visit ) {
+			$start = self::local( $visit->starts_at );
+			$week[ $start->format( 'Y-m-d' ) ]['items'][] = array( 'time' => $start->format( 'H:i' ), 'visit' => $visit );
+		}
+		foreach ( $week as &$day ) { usort( $day['items'], function ( $a, $b ) { return array( $a['time'], ! $a['visit'], $a['visit']->id ?? 0 ) <=> array( $b['time'], ! $b['visit'], $b['visit']->id ?? 0 ); } ); }
+		return $week;
+	}
+
+	public static function edit( $id, $input ) {
+		global $wpdb;
+		$visit = CLV_Appointments::find( $id );
+		if ( ! $visit ) { return self::error( 'clv_visit', 'Agendamento não encontrado.', 404 ); }
+		list( $clean, $errors ) = self::fields( $input );
+		$same = (string) $clean['event_date'] === (string) $visit->event_date;
+		if ( $same ) { unset( $errors['event_date'] ); }
+		if ( $errors ) { return self::error( 'clv_fields', implode( ' ', str_replace( 'Informe seu nome.', 'Informe o nome da cliente.', $errors ) ), 400, array( 'fields' => $errors ) ); }
+		if ( ! $same && CLV_Rentals::of( $id ) ) { return self::error( 'clv_event', 'Já existe peça reservada para a data do evento. Mude a data na reserva ou no resultado da visita.', 409 ); }
+		$old = array_map( 'intval', wp_list_pluck( $visit->products, 'product_id' ) );
+		$ids = array_values( array_unique( array_map( 'absint', $input['products'] ) ) );
+		foreach ( array_diff( $ids, $old ) as $product ) {
+			if ( CLV_Products::TYPE !== get_post_type( $product ) || 'publish' !== get_post_status( $product ) ) { return self::error( 'clv_products', 'Uma das peças não está mais publicada. Atualize a página.', 409 ); }
+		}
+		$table = $wpdb->prefix . 'clv_appointment_products';
+		$wpdb->query( 'START TRANSACTION' );
+		$stored = false !== $wpdb->update( $wpdb->prefix . 'clv_appointments', $clean + array( 'updated_at' => current_time( 'mysql', true ) ), array( 'id' => $id ) );
+		foreach ( array_diff( $old, $ids ) as $product ) { $stored = $stored && false !== $wpdb->delete( $table, array( 'appointment_id' => $id, 'product_id' => $product ) ); }
+		foreach ( array_diff( $ids, $old ) as $product ) { $stored = $stored && $wpdb->insert( $table, array( 'appointment_id' => $id, 'product_id' => $product, 'product_name' => mb_substr( get_post( $product )->post_title, 0, 190 ), 'product_code' => mb_substr( (string) get_post_meta( $product, '_clv_code', true ), 0, 100 ) ) ); }
+		if ( ! $stored || false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return self::error( 'clv_storage', 'Não foi possível salvar a visita. Tente novamente.', 500 );
+		}
+		return $id;
+	}
+
 	private static function staff_slot( $date, $time ) {
 		$day = DateTimeImmutable::createFromFormat( '!Y-m-d', $date, wp_timezone() );
 		if ( ! $day || $day->format( 'Y-m-d' ) !== $date || ! preg_match( '/^(?:[01]\d|2[0-3]):[0-5]\d$/D', $time ) ) { return self::error( 'clv_slot', 'Escolha uma data e um horário.', 400 ); }

@@ -53,6 +53,56 @@ final class CLV_Appointments {
 		return 'https://wa.me/' . ( 0 === strpos( $phone, '+' ) ? '' : '55' ) . $digits;
 	}
 
+	public static function first_name( $name ) {
+		$first = (string) strtok( trim( $name ), ' ' );
+		return mb_strtoupper( $first ) === $first || mb_strtolower( $first ) === $first ? mb_convert_case( $first, MB_CASE_TITLE, 'UTF-8' ) : $first;
+	}
+
+	private static function near( $mysql_utc ) {
+		$start = CLV_Booking::local( $mysql_utc );
+		$date = $start->format( 'Y-m-d' );
+		$today = current_time( 'Y-m-d' );
+		return array( $today => 'hoje', CLV_Rentals::shift( $today, 1 ) => 'amanhã' )[ $date ] ?? CLV_Rentals::when( $date );
+	}
+
+	public static function soon( $mysql_utc ) {
+		$text = self::near( $mysql_utc );
+		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 ) . ', às ' . CLV_Booking::local( $mysql_utc )->format( 'H:i' );
+	}
+
+	public static function message( $visit ) {
+		$url = self::whatsapp( $visit->customer_phone );
+		$when = self::near( $visit->starts_at );
+		$time = CLV_Booking::local( $visit->starts_at )->format( 'H:i' );
+		$future = $visit->starts_at > current_time( 'mysql', true );
+		$label = '';
+		if ( $future && 'pending' === $visit->status ) { $label = 'Responder no WhatsApp'; $text = "Recebemos seu pedido de visita para $when, às $time. Posso confirmar?"; }
+		elseif ( $future && 'confirmed' === $visit->status ) { $label = 'Lembrar da visita'; $text = "Passando para lembrar que sua visita está marcada para $when, às $time. Te esperamos!"; }
+		elseif ( 'missed' === $visit->status ) { $label = 'Convidar para remarcar'; $text = 'Sentimos sua falta na visita. Quer que eu veja outro horário para você?'; }
+		elseif ( 'completed' === $visit->status && 'deciding' === $visit->outcome ) { $label = 'Retomar o contato'; $text = 'Foi muito bom receber você na loja! Ficou alguma dúvida sobre as peças que você provou? Se quiser, vejo um horário para você voltar.'; }
+		if ( ! $label ) { return array( 'Abrir WhatsApp', $url ); }
+		return array( $label, $url . '?text=' . rawurlencode( 'Oi, ' . self::first_name( $visit->customer_name ) . '! Aqui é da ' . html_entity_decode( get_bloginfo( 'name' ), ENT_QUOTES, 'UTF-8' ) . '. ' . $text ) );
+	}
+
+	public static function history( $visit ) {
+		global $wpdb;
+		return $visit->customer_phone ? $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}clv_appointments WHERE customer_phone = %s AND id <> %d ORDER BY starts_at DESC LIMIT 5", $visit->customer_phone, $visit->id ) ) : array();
+	}
+
+	public static function desk() {
+		$now = current_time( 'mysql', true );
+		$pick = function ( $result, $keep ) {
+			$result['visits'] = array_values( array_filter( $result['visits'], $keep ) );
+			return $result + array( 'total' => count( $result['visits'] ) );
+		};
+		$overdue = self::search( 'overdue', 'all', '', 1 );
+		return array(
+			'pending' => $pick( self::search( 'pending', 'upcoming', '', 1 ), function ( $visit ) use ( $now ) { return $visit->starts_at > $now; } ),
+			'today' => $pick( self::search( 'confirmed', 'today', '', 1 ), function ( $visit ) use ( $now ) { return $visit->ends_at >= $now; } ),
+			'overdue' => $overdue + array( 'total' => $overdue['counts']['overdue'] ),
+		);
+	}
+
 	public static function find( $id ) {
 		global $wpdb;
 		$visit = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}clv_appointments WHERE id = %d", $id ) );
@@ -96,10 +146,11 @@ final class CLV_Appointments {
 		$order = in_array( $status, array( 'overdue', 'deciding' ), true ) || in_array( $period, array( 'past', 'all' ), true ) ? 'DESC' : 'ASC';
 		$visits = $wpdb->get_results( "SELECT * FROM $table WHERE $conditions ORDER BY starts_at $order, id $order LIMIT " . self::PER_PAGE . ' OFFSET ' . ( $page - 1 ) * self::PER_PAGE );
 		$products = array();
+		$pieces = array();
 		if ( $visits ) {
 			$ids = implode( ',', array_map( 'absint', wp_list_pluck( $visits, 'id' ) ) );
-			foreach ( $wpdb->get_results( "SELECT appointment_id, product_name FROM {$wpdb->prefix}clv_appointment_products WHERE appointment_id IN ($ids) ORDER BY id ASC" ) as $row ) { $products[ $row->appointment_id ][] = $row->product_name; }
+			foreach ( $wpdb->get_results( "SELECT appointment_id, product_id, product_name FROM {$wpdb->prefix}clv_appointment_products WHERE appointment_id IN ($ids) ORDER BY id ASC" ) as $row ) { $products[ $row->appointment_id ][] = $row->product_name; $pieces[ $row->appointment_id ][] = (int) $row->product_id; }
 		}
-		return compact( 'visits', 'products', 'counts', 'page', 'pages' );
+		return compact( 'visits', 'products', 'pieces', 'counts', 'page', 'pages' );
 	}
 }

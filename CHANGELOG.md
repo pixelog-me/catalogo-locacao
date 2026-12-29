@@ -1,5 +1,13 @@
 # Novidades
 
+## 0.14.0
+
+- Categorias com subcategorias, na ordem que a loja escolher.
+- Excluir uma categoria ou juntar com outra, sem perder as peças.
+- Esconder uma categoria do site, junto com as peças que estão só nela.
+- Marcar várias peças e adicionar, mover ou tirar de uma categoria de uma vez.
+- Link próprio de cada categoria, para Instagram, WhatsApp e anúncios.
+
 ## 0.13.0
 
 - Reservas: ao registrar um aluguel com a data do evento, a peça fica bloqueada no período, com folga antes e depois.

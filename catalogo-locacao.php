@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Catálogo de Locação — Visitas
  * Description: Catálogo de produtos, lista de interesse e agendamento de visitas.
- * Version: 0.13.0
+ * Version: 0.14.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Lucas Waters
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CLV_VERSION', '0.13.0' );
+define( 'CLV_VERSION', '0.14.0' );
 define( 'CLV_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CLV_URL', plugin_dir_url( __FILE__ ) );
 
@@ -21,6 +21,7 @@ require_once CLV_PATH . 'includes/class-access.php';
 require_once CLV_PATH . 'includes/class-settings.php';
 require_once CLV_PATH . 'includes/class-installer.php';
 require_once CLV_PATH . 'includes/class-products.php';
+require_once CLV_PATH . 'includes/class-categories.php';
 require_once CLV_PATH . 'includes/class-appointments.php';
 require_once CLV_PATH . 'includes/class-booking.php';
 require_once CLV_PATH . 'includes/class-tracking.php';

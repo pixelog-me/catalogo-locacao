@@ -272,7 +272,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-panel { margin-bottom: 14px; padding: 20px; }
 .clva-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .clva-panel-heading > :is(.clva-text-link, .clva-text-button) { flex: none; }
-.clva-two-col, .clva-editor-grid, .clva-category-grid { display: grid; gap: 14px; align-items: start; }
+.clva-two-col, .clva-editor-grid { display: grid; gap: 14px; align-items: start; }
 .clva-tabs { display: flex; gap: 2px; max-width: 100%; padding: 3px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
 .clva-tabs a { flex: none; padding: 6px 14px; border-radius: var(--rb); color: var(--muted); font-weight: 500; white-space: nowrap; transition: background-color .2s, color .2s; }
 .clva-tabs a:hover { background: var(--soft); color: var(--ink); }
@@ -321,7 +321,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-field { margin-bottom: 16px; }
 .clva-field:last-child { margin-bottom: 0; }
 .clva-field label { display: block; margin-bottom: 6px; color: var(--ink); font-weight: 500; }
-.clva-field label > span { color: var(--danger); }
+.clva-field > label > span { color: var(--danger); }
 .clva-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
 .clva-app :is(input[type="text"], input[type="email"], input[type="search"], input[type="number"], input[type="date"], input[type="time"], select, textarea) { display: block; width: 100%; max-width: 100%; min-height: 42px; margin: 0; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 11px; background-color: var(--card); color: var(--ink); font-size: 14px; line-height: 1.5; box-shadow: none; transition: border-color .2s; }
 .clva-app select { padding-right: 34px; }
@@ -426,6 +426,39 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-check-list [data-piece] small:empty { display: none; }
 .clva-check-list [data-piece]:has(:disabled) { cursor: default; }
 .clva-check-list [data-piece]:has(:disabled) > span { color: var(--faint); }
+.clva-categories li + li, .clva-categories ul { border-top: 1px solid var(--line); }
+.clva-category { display: flex; align-items: center; gap: 14px; min-height: 82px; padding: 12px 20px 12px 10px; transition: background-color .2s; }
+.clva-category:hover { background: #fafbfc; }
+.clva-categories ul .clva-category { min-height: 66px; padding-left: 54px; }
+.clva-categories ul .clva-product-photo { width: 34px; height: 44px; }
+.clva-grip { display: grid; place-items: center; flex: none; width: 30px; height: 40px; border-radius: var(--rb); color: var(--faint); cursor: grab; }
+.clva-grip:hover { background: var(--soft); color: var(--ink); }
+.clva-grip.is-idle { visibility: hidden; }
+.is-dragging { opacity: .4; }
+.clva-category-name { flex: 1; min-width: 0; }
+.clva-app .clva-category-name a { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.clva-app .clva-category-name a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.clva-category-name small { display: block; color: var(--muted); font-size: 13px; }
+.clva-category-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.clva-arrows { display: flex; gap: 2px; }
+.clva-arrows button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--rb); background: none; color: var(--muted); cursor: pointer; transition: background-color .2s, color .2s; }
+.clva-arrows button:hover:enabled { background: var(--soft); color: var(--ink); }
+.clva-arrows button:disabled { opacity: .3; cursor: default; }
+.clva-loose { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--line); background: #fafbfc; }
+.clva-loose b { margin-left: auto; color: var(--ink); }
+.clva-loose:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.clva-dialog-form { margin-top: 20px; }
+.clva-dialog-form legend { margin-bottom: 8px; color: var(--ink); font-weight: 500; }
+.clva-push { margin-right: auto; }
+.clva-check-list .clva-sub { padding-left: 27px; }
+.clva-check-list small { color: var(--muted); }
+.clva-search-wide { flex: 1; width: auto; max-width: 680px; }
+.clva-app .clva-search select { flex: none; width: 200px; }
+.clva-table .clva-pick { width: 1px; padding-right: 0; }
+.clva-app .clva-pick input[type="checkbox"] { margin: 0; vertical-align: middle; }
+.clva-table .is-picked { background: var(--bg); }
+.clva-picked { position: sticky; bottom: 16px; z-index: 20; display: flex; align-items: center; gap: 16px; width: fit-content; max-width: 100%; margin: 0 auto; padding: 10px 10px 10px 18px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); box-shadow: 0 10px 30px -10px rgb(18 20 24 / .3); animation: clva-in .25s var(--ease); }
+.clva-picked strong { color: var(--ink); white-space: nowrap; }
 .clva-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: clva-spin .8s linear infinite; }
 @keyframes clva-spin { to { transform: rotate(360deg); } }
 @keyframes clva-in { from { opacity: 0; translate: 0 10px; } }
@@ -469,7 +502,6 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-since { order: 2; }
   .clva-two-col { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
   .clva-editor-grid { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
-  .clva-category-grid { grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); }
   .clva-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 0 14px; }
   .clva-settings > :first-child { grid-row: 1 / 3; }
 }
@@ -511,6 +543,12 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-data :is(th, td) { padding-top: 14px; padding-bottom: 14px; }
   .clva-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (min-width: 760px) {
+  .clva-table:has(.clva-pick) :is(td, th):not(:first-child, :last-child) { padding-right: 8px; padding-left: 8px; }
+  .clva-table:has(.clva-pick) .clva-row-actions { flex-wrap: nowrap; gap: 6px; }
+  .clva-app .clva-table:has(.clva-pick) .clva-row-actions > * { padding: 0 10px; }
+  .clva-table:has(.clva-pick) .clva-product-cell { min-width: 150px; }
+}
 @media (max-width: 1099px) {
   .clva-top-site span { display: none; }
   .clva-app .clva-top-site { width: 42px; min-height: 42px; padding: 0; }
@@ -520,6 +558,21 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-add-days { grid-template-columns: minmax(0, 1fr); }
   .clva-table-panel { padding: 0; }
   .clva-table-tools { flex-wrap: wrap; padding: 14px 16px; }
+  .clva-search-wide { flex: 1 1 100%; flex-wrap: wrap; }
+  .clva-app .clva-search-wide input[type="search"] { flex: 1 1 0; }
+  .clva-app .clva-search-wide select { flex: 1 1 100%; order: 1; }
+  .clva-table .clva-pick { flex: none; order: -2; }
+  .clva-table tr:has(.clva-pick) td:has(.clva-product-cell) { flex: 1 1 calc(100% - 40px); }
+  .clva-category { flex-wrap: wrap; gap: 10px 12px; padding: 14px 16px; }
+  .clva-categories ul .clva-category { padding-left: 30px; }
+  .clva-grip { display: none; }
+  .clva-category-actions { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 5px; }
+  .clva-arrows { gap: 0; margin-left: -8px; }
+  .clva-arrows button { width: 30px; }
+  .clva-app .clva-category-actions .clva-button { padding: 0 9px; }
+  .clva-drag-hint { display: none; }
+  .clva-category-actions .clva-button .clva-icon { display: none; }
+  .clva-picked { gap: 12px; padding-left: 14px; }
   .clva-period { width: 100%; }
   .clva-field-grid { grid-template-columns: minmax(0, 1fr); }
   .clva-field-grid .clva-field:last-child { margin-bottom: 16px; }

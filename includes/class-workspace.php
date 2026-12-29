@@ -45,6 +45,9 @@ final class CLV_Workspace {
 			'calendar' => '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
 			'settings' => '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
 			'arrow' => '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+			'grip' => '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
+			'link' => '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+			'chevron-up' => '<path d="m18 15-6-6-6 6"/>',
 			'x' => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 			'plus' => '<path d="M5 12h14"/><path d="M12 5v14"/>',
 			'search' => '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
@@ -151,7 +154,7 @@ final class CLV_Workspace {
 			if ( $id && ( ! $product || CLV_Products::TYPE !== $product->post_type || 'trash' === $product->post_status ) ) {
 				echo '<div class="clva-alert">Peça não encontrada. Volte para a lista de peças.</div>';
 			} else {
-				$terms = get_terms( array( 'taxonomy' => CLV_Products::CATEGORY, 'hide_empty' => false ) );
+				$tree = CLV_Categories::tree();
 				$selected = $id ? wp_get_object_terms( $id, CLV_Products::CATEGORY, array( 'fields' => 'ids' ) ) : array();
 				include CLV_PATH . 'templates/admin/product-form.php';
 			}
@@ -160,9 +163,16 @@ final class CLV_Workspace {
 			$status = isset( $_GET['status'] ) && is_string( $_GET['status'] ) ? sanitize_key( $_GET['status'] ) : 'all';
 			if ( ! in_array( $status, array( 'all', 'publish', 'draft', 'trash' ), true ) ) { $status = 'all'; }
 			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
-			$issue = isset( $_GET['falta'] ) && in_array( $_GET['falta'], array( 'foto', 'categoria' ), true ) ? $_GET['falta'] : '';
-			$filter = 'foto' === $issue ? array( 'meta_query' => array( array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ) ) ) : ( 'categoria' === $issue ? array( 'tax_query' => array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ) ) : array() );
-			$query = new WP_Query( array( 'post_type' => CLV_Products::TYPE, 'post_status' => 'all' === $status ? array( 'publish', 'draft', 'private', 'pending', 'future' ) : $status, 's' => $search, 'posts_per_page' => 15, 'paged' => $page, 'orderby' => 'modified', 'order' => 'DESC' ) + $filter );
+			$issue = isset( $_GET['falta'] ) && 'foto' === $_GET['falta'] ? 'foto' : '';
+			$tree = CLV_Categories::tree();
+			$loose = 'sem' === ( $_GET['categoria'] ?? '' ) || 'categoria' === ( $_GET['falta'] ?? '' );
+			$category = ! $loose && isset( $_GET['categoria'] ) && is_scalar( $_GET['categoria'] ) ? absint( $_GET['categoria'] ) : 0;
+			if ( ! isset( $tree[ $category ] ) ) { $category = 0; }
+			$filter = 'foto' === $issue ? array( 'meta_query' => array( array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ) ) ) : array();
+			if ( $loose ) { $filter['tax_query'] = array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ); }
+			if ( $category ) { $filter['tax_query'] = array( array( 'taxonomy' => CLV_Products::CATEGORY, 'field' => 'term_id', 'terms' => CLV_Categories::branch( $category, $tree ), 'include_children' => false ) ); }
+			$kept = array_filter( array( 'q' => $search, 'falta' => $issue, 'categoria' => $loose ? 'sem' : $category ) );
+			$query = new WP_Query( array( 'post_type' => CLV_Products::TYPE, 'post_status' => 'all' === $status ? array( 'publish', 'draft', 'private', 'pending', 'future' ) : $status, 's' => $search, 'posts_per_page' => 40, 'paged' => $page, 'orderby' => 'modified', 'order' => 'DESC' ) + $filter );
 			include CLV_PATH . 'templates/admin/products.php';
 		}
 		self::end();
@@ -170,10 +180,9 @@ final class CLV_Workspace {
 
 	public static function categories() {
 		self::start( 'clv-categories', 'Categorias', 'Elas viram os filtros do catálogo no site.' );
-		$terms = get_terms( array( 'taxonomy' => CLV_Products::CATEGORY, 'hide_empty' => false ) );
-		$id = isset( $_GET['edit'] ) && is_scalar( $_GET['edit'] ) ? absint( $_GET['edit'] ) : 0;
-		$term = $id ? get_term( $id, CLV_Products::CATEGORY ) : null;
-		if ( is_wp_error( $term ) ) { $term = null; }
+		$tree = CLV_Categories::tree();
+		$summary = CLV_Categories::summary( $tree );
+		$loose = ( new WP_Query( array( 'post_type' => CLV_Products::TYPE, 'post_status' => array( 'publish', 'draft', 'private', 'pending', 'future' ), 'posts_per_page' => 1, 'fields' => 'ids', 'tax_query' => array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ) ) ) )->found_posts;
 		include CLV_PATH . 'templates/admin/categories.php';
 		self::end();
 	}
@@ -263,7 +272,7 @@ final class CLV_Workspace {
 	}
 
 	public static function routes() {
-		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'category' => 'save_category', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find', 'rental' => 'save_rental', 'rental-status' => 'rental_status', 'availability' => 'availability' ) as $route => $callback ) {
+		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'category' => 'save_category', 'category-order' => 'order_categories', 'category-delete' => 'delete_category', 'product-categories' => 'assign_categories', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find', 'rental' => 'save_rental', 'rental-status' => 'rental_status', 'availability' => 'availability' ) as $route => $callback ) {
 			register_rest_route( CLV_Catalog::API, '/admin/' . $route, array( 'methods' => WP_REST_Server::CREATABLE, 'permission_callback' => function () { return current_user_can( CLV_Access::CAP ); }, 'callback' => array( __CLASS__, $callback ) ) );
 		}
 	}
@@ -372,13 +381,31 @@ final class CLV_Workspace {
 	}
 
 	public static function save_category( $request ) {
-		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'name' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 100 ) ) ) );
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'name' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 100 ), 'parent' => array( 'type' => 'integer', 'minimum' => 0 ), 'visible' => array( 'type' => 'boolean' ) ) ) );
 		if ( is_wp_error( $data ) ) { return $data; }
-		$name = sanitize_text_field( $data['name'] );
-		if ( '' === $name ) { return new WP_Error( 'clva_name', 'Informe o nome da categoria.', array( 'status' => 400 ) ); }
-		$result = $data['id'] ? wp_update_term( $data['id'], CLV_Products::CATEGORY, array( 'name' => $name ) ) : wp_insert_term( $name, CLV_Products::CATEGORY );
-		if ( is_wp_error( $result ) ) { return new WP_Error( 'clva_category', $result->get_error_message(), array( 'status' => 400 ) ); }
-		return rest_ensure_response( array( 'id' => (int) $result['term_id'], 'message' => 'Categoria salva com sucesso.', 'redirect' => self::url( 'clv-categories' ) ) );
+		$id = CLV_Categories::save( $data );
+		return is_wp_error( $id ) ? $id : rest_ensure_response( array( 'id' => $id, 'message' => 'Categoria salva com sucesso.', 'redirect' => self::url( 'clv-categories' ) ) );
+	}
+
+	public static function order_categories( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'parent', 'ids' ), 'properties' => array( 'parent' => array( 'type' => 'integer', 'minimum' => 0 ), 'ids' => array( 'type' => 'array', 'maxItems' => 500, 'uniqueItems' => true, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$result = CLV_Categories::reorder( $data['parent'], $data['ids'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( array( 'message' => 'Ordem salva.' ) );
+	}
+
+	public static function delete_category( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'to' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'to' => array( 'type' => 'integer', 'minimum' => 0 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$result = CLV_Categories::remove( $data['id'], $data['to'] );
+		return is_wp_error( $result ) ? $result : rest_ensure_response( array( 'message' => 'Categoria excluída. As peças continuam no sistema.', 'redirect' => self::url( 'clv-categories' ) ) );
+	}
+
+	public static function assign_categories( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'ids', 'operation', 'category' ), 'properties' => array( 'ids' => array( 'type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ), 'operation' => array( 'type' => 'string', 'enum' => array( 'add', 'move', 'remove' ) ), 'category' => array( 'type' => 'integer', 'minimum' => 1 ), 'from' => array( 'type' => 'integer', 'minimum' => 0 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$count = CLV_Categories::assign( $data );
+		return is_wp_error( $count ) ? $count : rest_ensure_response( array( 'message' => 1 === $count ? '1 peça atualizada.' : $count . ' peças atualizadas.' ) );
 	}
 
 	public static function save_settings( $request ) {

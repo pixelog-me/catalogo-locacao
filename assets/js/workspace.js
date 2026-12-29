@@ -126,6 +126,7 @@
     if (event.key === 'Escape') setSide(false);
   });
   const dirty = new Set();
+  const picked = () => [...app.querySelectorAll('[data-pick]:checked')].map((input) => Number(input.value));
   const readHours = (form) => {
     const hours = Array.from({ length: 7 }, () => []);
     form.querySelectorAll('[data-day]').forEach((row) => {
@@ -160,7 +161,9 @@
         code: value('code'), size: value('size'), color: value('color'), price: value('price'),
         cover: Number(value('clv[cover]') || 0), gallery: value('clv[gallery]').split(',').filter(Boolean).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0), categories: numbers('categories[]'),
       };
-      if (kind === 'category') payload = { id: Number(value('id')), name: value('name') };
+      if (kind === 'category') payload = { id: Number(value('id')), name: value('name'), parent: Number(value('parent')), visible: data.has('visible') };
+      if (kind === 'category-delete') payload = { id: Number(value('id')), to: Number(value('to')) };
+      if (kind === 'product-categories') payload = { ids: picked(), operation: value('operation'), category: Number(value('category')), from: Number(app.querySelector('[data-picked]').dataset.from) };
       if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates').split(',').filter(Boolean), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), rental_before: value('rental_before'), rental_after: value('rental_after') };
       if (kind === 'rental') payload = {
         ...Object.fromEntries(['name', 'phone', 'event_date', 'starts_on', 'ends_on', 'notes'].map((name) => [name, value(name)])),
@@ -204,6 +207,7 @@
             app.querySelector('.clva-page-heading h1').textContent = 'Editar peça';
           }
         }
+        if (kind === 'product-categories') { redirect(window.location.href, result.message); return; }
         if (result.redirect) { redirect(result.redirect, result.message); return; }
         notify('success', result.message, 'Suas alterações já foram aplicadas.');
       } catch (error) {
@@ -425,6 +429,153 @@
     draw();
     toggle();
   });
+  app.querySelectorAll('[data-copy]').forEach((control) => control.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(control.dataset.copy);
+      notify('success', 'Link copiado', 'Ele abre o catálogo já nesta categoria.');
+    } catch { notify('info', 'Copie o link', control.dataset.copy); }
+  }));
+  const categoryDialog = document.getElementById('clva-category-dialog');
+  if (categoryDialog) {
+    const deleteDialog = document.getElementById('clva-category-delete');
+    const form = categoryDialog.querySelector('form');
+    const deleteForm = deleteDialog.querySelector('form');
+    const field = (name) => form.elements.namedItem(name);
+    const remove = categoryDialog.querySelector('[data-delete-category]');
+    let current;
+    const open = (row) => {
+      current = row;
+      form.reset();
+      form.querySelector('.clva-form-error').hidden = true;
+      const { category = '0', name = '', parent = '0', visible = '1', children = '0' } = row ? row.dataset : {};
+      categoryDialog.querySelector('h2').textContent = row ? 'Editar categoria' : 'Nova categoria';
+      field('id').value = category;
+      field('name').value = name;
+      field('visible').checked = visible === '1';
+      [...field('parent').options].forEach((option) => { option.hidden = option.value === category && category !== '0'; });
+      field('parent').value = parent;
+      field('parent').disabled = children !== '0';
+      form.querySelector('[data-has-children]').hidden = children === '0';
+      remove.hidden = !row;
+      categoryDialog.showModal();
+      field('name').focus();
+    };
+    app.querySelector('[data-new-category]').addEventListener('click', () => open());
+    app.querySelectorAll('[data-edit-category]').forEach((control) => control.addEventListener('click', () => open(control.closest('[data-category]'))));
+    const target = deleteForm.elements.namedItem('to');
+    const describe = () => {
+      const { pieces, children } = current.dataset;
+      const parts = [pieces === '0' ? 'Nenhuma peça está nela.' : `${pieces === '1' ? 'A peça dela continua' : `As ${pieces} peças dela continuam`} no sistema. Escolha outra categoria para juntar as duas.`];
+      if (children !== '0') {
+        const next = Number(target.value) ? app.querySelector(`[data-category="${target.value}"]`) : null;
+        parts.push(next && next.dataset.parent === '0' ? `As subcategorias vão para dentro de ${next.dataset.name}.` : 'As subcategorias viram categorias principais.');
+      }
+      if (current.dataset.visible === '0' && pieces !== '0') parts.push('Ela está escondida: sem ela, as peças podem voltar a aparecer no site.');
+      parts.push('O link dela deixa de abrir esta categoria.');
+      deleteDialog.querySelector('[data-delete-text]').textContent = parts.join(' ');
+    };
+    target.addEventListener('change', describe);
+    remove.addEventListener('click', () => {
+      categoryDialog.close();
+      deleteForm.reset();
+      deleteForm.querySelector('.clva-form-error').hidden = true;
+      deleteForm.elements.namedItem('id').value = current.dataset.category;
+      [...target.options].forEach((option) => { option.hidden = option.value === current.dataset.category; });
+      const empty = current.dataset.pieces === '0';
+      target.closest('.clva-field').hidden = empty && current.dataset.children === '0';
+      if (empty) target.value = '0';
+      deleteDialog.querySelector('h2').textContent = `Excluir ${current.dataset.name}?`;
+      describe();
+      deleteDialog.showModal();
+    });
+  }
+  let ordering = Promise.resolve();
+  const lists = app.querySelectorAll('[data-order]');
+  const arrows = (list) => [...list.children].forEach((item, index, all) => {
+    const [up, down] = item.querySelector('.clva-arrows').children;
+    up.disabled = index === 0;
+    down.disabled = index === all.length - 1;
+    item.querySelector('.clva-arrows').hidden = all.length < 2;
+    item.querySelector('[data-grip]').classList.toggle('is-idle', all.length < 2);
+  });
+  const saveOrder = (list) => {
+    arrows(list);
+    const payload = { parent: Number(list.dataset.order), ids: [...list.children].map((item) => Number(item.dataset.category)) };
+    ordering = ordering.then(() => send('category-order', payload)).then((result) => {
+      app.querySelectorAll('.clva-toast').forEach((item) => item.dispatchEvent(new Event('clva-dismiss')));
+      notify('success', result.message);
+    }).catch((error) => notify('error', 'A ordem não foi salva', error.message));
+  };
+  lists.forEach((list) => {
+    let dragged;
+    let before;
+    arrows(list);
+    [...list.children].forEach((item) => {
+      const grip = item.querySelector('[data-grip]');
+      grip.addEventListener('pointerdown', () => { item.draggable = list.children.length > 1; });
+      grip.addEventListener('pointerup', () => { item.draggable = false; });
+      item.addEventListener('dragstart', (event) => {
+        event.stopPropagation();
+        if (!item.draggable) return;
+        dragged = item;
+        before = [...list.children].indexOf(item);
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', item.dataset.name);
+        requestAnimationFrame(() => item.classList.add('is-dragging'));
+      });
+      item.addEventListener('dragend', (event) => {
+        event.stopPropagation();
+        if (!dragged) return;
+        item.draggable = false;
+        item.classList.remove('is-dragging');
+        dragged = null;
+        if ([...list.children].indexOf(item) !== before) saveOrder(list);
+      });
+      item.addEventListener('dragover', (event) => {
+        if (!dragged) return;
+        event.preventDefault();
+        if (dragged === item) return;
+        const box = item.querySelector('.clva-category').getBoundingClientRect();
+        const after = event.clientY > box.top + box.height / 2;
+        if ((after ? item.nextElementSibling : item.previousElementSibling) !== dragged) item[after ? 'after' : 'before'](dragged);
+      });
+      item.querySelectorAll(':scope > .clva-category [data-move]').forEach((control) => control.addEventListener('click', () => {
+        const next = control.dataset.move === '1' ? item.nextElementSibling : item.previousElementSibling;
+        if (!next) return;
+        next[control.dataset.move === '1' ? 'after' : 'before'](item);
+        saveOrder(list);
+        (control.disabled ? control.parentElement.querySelector('button:enabled') : control).focus();
+      }));
+    });
+    list.addEventListener('drop', (event) => { if (dragged) event.preventDefault(); });
+  });
+  const pickedBar = app.querySelector('[data-picked]');
+  if (pickedBar) {
+    const picks = [...app.querySelectorAll('[data-pick]')];
+    const all = app.querySelector('[data-pick-all]');
+    const count = () => {
+      const total = picked().length;
+      pickedBar.hidden = total === 0;
+      pickedBar.querySelector('[data-picked-count]').textContent = total === 1 ? '1 peça marcada' : `${total} peças marcadas`;
+      all.checked = total === picks.length;
+      all.indeterminate = total > 0 && total < picks.length;
+      picks.forEach((input) => input.closest('tr').classList.toggle('is-picked', input.checked));
+    };
+    const mark = (checked) => { picks.forEach((input) => { input.checked = checked; }); count(); };
+    picks.forEach((input) => input.addEventListener('change', count));
+    all.addEventListener('change', () => mark(all.checked));
+    pickedBar.querySelector('[data-pick-clear]').addEventListener('click', () => mark(false));
+    const form = document.querySelector('#clva-organize form');
+    const category = form.elements.namedItem('category');
+    const explain = () => {
+      const choice = form.querySelector('[name="operation"]:checked');
+      form.querySelector('[data-operation-help]').textContent = choice.dataset.help;
+      if (choice.value === 'remove' && !category.value && pickedBar.dataset.from !== '0') category.value = pickedBar.dataset.from;
+    };
+    form.querySelectorAll('[name="operation"]').forEach((input) => input.addEventListener('change', explain));
+    explain();
+    count();
+  }
   const showDay = (row, open, second) => {
     row.querySelector('[data-open]').checked = open;
     row.querySelector('.clva-hours-times').hidden = !open;

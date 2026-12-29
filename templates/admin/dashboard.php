@@ -43,7 +43,7 @@ $json = array( 'today' => $data['today'], 'visits' => (object) $data['visits'], 
 				$data['overdue'] ? array( 'clipboard-list', $plural( $data['overdue'], 'visita sem resultado', 'visitas sem resultado' ), 'Diga se a cliente fechou', $link( array( 'status' => 'overdue' ) ) ) : null,
 				$data['late'] ? array( 'calendar-check', $plural( $data['late'], 'devolução atrasada', 'devoluções atrasadas' ), 'A peça ainda está com a cliente', self::url( 'clv-rentals', array( 'status' => 'late' ) ) ) : null,
 				$data['no_photo'] ? array( 'image', $plural( $data['no_photo'], 'peça sem foto', 'peças sem foto' ), 'Aparece vazia no catálogo', self::url( 'clv-products', array( 'falta' => 'foto' ) ) ) : null,
-				$data['no_category'] ? array( 'category', $plural( $data['no_category'], 'peça sem categoria', 'peças sem categoria' ), 'Fica fora dos filtros do site', self::url( 'clv-products', array( 'falta' => 'categoria' ) ) ) : null,
+				$data['no_category'] ? array( 'category', $plural( $data['no_category'], 'peça sem categoria', 'peças sem categoria' ), 'Fica fora dos filtros do site', self::url( 'clv-products', array( 'categoria' => 'sem' ) ) ) : null,
 			) ); if ( ! $issues ) : ?><p class="clva-none"><?php echo self::icon( 'circle-check' ); ?>Nada pendente.</p><?php endif; foreach ( $issues as $issue ) : ?><a href="<?php echo esc_url( $issue[3] ); ?>"><span class="clva-ico"><?php echo self::icon( $issue[0] ); ?></span><span class="clva-t"><b><?php echo esc_html( $issue[1] ); ?></b><small><?php echo esc_html( $issue[2] ); ?></small></span><?php echo self::icon( 'chevron-right' ); ?></a><?php endforeach; ?>
 		</div></section>
 	</div>

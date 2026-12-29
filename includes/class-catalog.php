@@ -10,6 +10,7 @@ final class CLV_Catalog {
 		add_shortcode( 'catalogo_locacao', array( __CLASS__, 'shortcode' ) );
 		add_filter( 'posts_search', array( __CLASS__, 'search' ), 10, 2 );
 		add_filter( 'posts_clauses', array( __CLASS__, 'price_order' ), 10, 2 );
+		add_filter( 'posts_where', array( __CLASS__, 'only_visible' ), 10, 2 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_assets' ) );
 		add_filter( 'theme_page_templates', array( __CLASS__, 'page_templates' ) );
 		add_filter( 'template_include', array( __CLASS__, 'page_template' ), 99 );
@@ -128,7 +129,7 @@ final class CLV_Catalog {
 			's' => $request['search'] ?? '',
 		);
 		if ( ! empty( $request['category'] ) ) {
-			$args['tax_query'] = array( array( 'taxonomy' => CLV_Products::CATEGORY, 'field' => 'term_id', 'terms' => $request['category'] ) );
+			$args['tax_query'] = array( array( 'taxonomy' => CLV_Products::CATEGORY, 'field' => 'term_id', 'terms' => array_intersect( CLV_Categories::branch( $request['category'] ), array_keys( CLV_Categories::visible() ) ) ?: array( 0 ), 'include_children' => false ) );
 		}
 		if ( ! empty( $request['ids'] ) ) {
 			$args['post__in'] = wp_parse_id_list( $request['ids'] );
@@ -138,7 +139,7 @@ final class CLV_Catalog {
 	}
 
 	public static function is_public( $post ) {
-		return $post && CLV_Products::TYPE === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password && '1' === get_post_meta( $post->ID, '_clv_active', true );
+		return $post && CLV_Products::TYPE === $post->post_type && 'publish' === $post->post_status && '' === $post->post_password && '1' === get_post_meta( $post->ID, '_clv_active', true ) && ! CLV_Categories::concealed( $post );
 	}
 
 	public static function product( $request ) {
@@ -162,14 +163,13 @@ final class CLV_Catalog {
 				$images[] = array( 'url' => esc_url_raw( $large ), 'thumbnail' => esc_url_raw( wp_get_attachment_image_url( $id, 'medium_large' ) ?: $large ), 'srcset' => (string) wp_get_attachment_image_srcset( $id, 'large' ), 'alt' => get_post_meta( $id, '_wp_attachment_image_alt', true ) );
 			}
 		}
-		$terms = get_the_terms( $post, CLV_Products::CATEGORY );
 		return array(
 			'id' => (int) $post->ID,
 			'name' => html_entity_decode( wp_strip_all_tags( $post->post_title ), ENT_QUOTES, 'UTF-8' ),
 			'description' => html_entity_decode( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), ENT_QUOTES, 'UTF-8' ),
 			'code' => get_post_meta( $post->ID, '_clv_code', true ), 'size' => get_post_meta( $post->ID, '_clv_size', true ), 'color' => get_post_meta( $post->ID, '_clv_color', true ),
 			'price' => '' === $price ? null : $price,
-			'categories' => ! $terms || is_wp_error( $terms ) ? array() : array_map( function ( $term ) { return array( 'id' => (int) $term->term_id, 'name' => $term->name ); }, $terms ),
+			'categories' => array_values( array_map( function ( $item ) { return array( 'id' => $item['id'], 'name' => $item['name'] ); }, CLV_Categories::visible( CLV_Categories::of( $post ) ) ) ),
 			'images' => $images,
 		);
 	}
@@ -188,6 +188,11 @@ final class CLV_Catalog {
 		return ' AND (' . implode( ' AND ', $parts ) . ") AND {$wpdb->posts}.post_password = '' ";
 	}
 
+	public static function only_visible( $where, $query ) {
+		global $wpdb;
+		return $query->get( 'clv_catalog' ) ? $where . CLV_Categories::public_sql( $wpdb->posts . '.ID' ) : $where;
+	}
+
 	public static function price_order( $clauses, $query ) {
 		if ( ! $query->get( 'clv_catalog' ) || ! in_array( $query->get( 'clv_order' ), array( 'price_asc', 'price_desc' ), true ) ) {
 			return $clauses;
@@ -202,14 +207,16 @@ final class CLV_Catalog {
 	public static function filters() {
 		global $wpdb;
 		// Only attributes of public, active products belong in the public filters.
-		$visibility = $wpdb->prepare( "FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} a ON a.post_id = p.ID AND a.meta_key = '_clv_active' AND a.meta_value = '1' WHERE p.post_type = %s AND p.post_status = 'publish' AND p.post_password = ''", CLV_Products::TYPE );
+		$visibility = $wpdb->prepare( "FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} a ON a.post_id = p.ID AND a.meta_key = '_clv_active' AND a.meta_value = '1' WHERE p.post_type = %s AND p.post_status = 'publish' AND p.post_password = ''", CLV_Products::TYPE ) . CLV_Categories::public_sql( 'p.ID' );
 		$out = array();
 		foreach ( array( 'size', 'color' ) as $field ) {
 			$out[ $field . 's' ] = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT m.meta_value FROM {$wpdb->postmeta} m WHERE m.meta_key = %s AND m.meta_value <> '' AND m.post_id IN (SELECT p.ID $visibility) ORDER BY m.meta_value ASC", '_clv_' . $field ) );
 		}
-		$ids = $wpdb->get_col( "SELECT DISTINCT tr.term_taxonomy_id FROM {$wpdb->term_relationships} tr WHERE tr.object_id IN (SELECT p.ID $visibility)" );
-		$terms = $ids ? get_terms( array( 'taxonomy' => CLV_Products::CATEGORY, 'term_taxonomy_id' => array_map( 'absint', $ids ), 'hide_empty' => false ) ) : array();
-		$out['categories'] = is_wp_error( $terms ) ? array() : array_map( function ( $term ) { return array( 'id' => (int) $term->term_id, 'name' => $term->name ); }, $terms );
+		$used = array_flip( $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT tt.term_id FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tt.taxonomy = %s", CLV_Products::CATEGORY ) . " AND tr.object_id IN (SELECT p.ID $visibility)" ) );
+		$out['categories'] = array();
+		foreach ( CLV_Categories::visible() as $item ) {
+			if ( isset( $used[ $item['id'] ] ) || array_intersect_key( $used, CLV_Categories::visible( array_intersect_key( CLV_Categories::tree(), array_flip( $item['children'] ) ) ) ) ) { $out['categories'][] = array( 'id' => $item['id'], 'name' => $item['name'], 'slug' => $item['slug'], 'parent' => $item['parent'] ); }
+		}
 		$range = $wpdb->get_row( "SELECT MIN(CAST(m.meta_value AS DECIMAL(10,2))) AS min, MAX(CAST(m.meta_value AS DECIMAL(10,2))) AS max FROM {$wpdb->postmeta} m WHERE m.meta_key = '_clv_price' AND m.meta_value <> '' AND m.post_id IN (SELECT p.ID $visibility)" );
 		$out['price'] = $range && null !== $range->min ? array( 'min' => $range->min, 'max' => $range->max ) : null;
 		return rest_ensure_response( $out );

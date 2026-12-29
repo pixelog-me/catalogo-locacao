@@ -55,7 +55,8 @@
     const dialogs = [productDialog, selectionDialog, filtersDialog, bookingDialog];
     const toastRegion = find('.clv-toast-region');
     const filters = new Map();
-    let categoryNames = new Map();
+    let categories = new Map();
+    let wanted = new URLSearchParams(window.location.search).get('categoria');
     let ids = [];
     let page = 1;
     let pages = 0;
@@ -324,11 +325,26 @@
     };
 
     /* Filters apply as soon as they change. */
+    const categoryLabel = (id) => {
+      const item = categories.get(id);
+      const parent = item && categories.get(String(item.parent));
+      return item ? `${parent ? `${parent.name} · ` : ''}${item.name}` : 'Categoria';
+    };
+    const shareCategory = () => {
+      const url = new URL(window.location.href);
+      const slug = categories.get(filters.get('category'))?.slug;
+      if ((url.searchParams.get('categoria') || undefined) === slug) return;
+      if (slug) url.searchParams.set('categoria', slug); else url.searchParams.delete('categoria');
+      window.history.replaceState(window.history.state, '', url);
+    };
     const renderFilters = () => {
+      const chosen = categories.get(filters.get('category'));
+      const opened = chosen && String(chosen.parent || chosen.id);
+      filtersPanel.querySelectorAll('[data-parent]').forEach((option) => { option.hidden = option.dataset.parent !== opened; });
       filtersPanel.querySelectorAll('[data-value]').forEach((option) => option.setAttribute('aria-pressed', String(filters.get(option.dataset.filter) === option.dataset.value)));
       const applied = find('.clv-active-filters');
       const display = (key, value) => {
-        if (key === 'category') return categoryNames.get(value) || 'Categoria';
+        if (key === 'category') return categoryLabel(value);
         if (key === 'min_price') return `A partir de ${money.format(Number(value))}`;
         if (key === 'max_price') return `Até ${money.format(Number(value))}`;
         return key === 'search' ? `“${value}”` : value;
@@ -351,7 +367,7 @@
       find('.clv-filter-count').textContent = count;
       find('.clv-filter-count').hidden = count === 0;
     };
-    const changed = () => { page = 1; renderFilters(); load(); };
+    const changed = () => { page = 1; wanted = null; renderFilters(); shareCategory(); load(); };
     const setFilter = (key, value) => {
       if ((filters.get(key) || '') === value) return;
       if (value) filters.set(key, value); else filters.delete(key);
@@ -375,7 +391,12 @@
         size: data.sizes.map((value) => [value, value]),
         color: data.colors.map((value) => [value, value]),
       };
-      categoryNames = new Map(groups.category);
+      categories = new Map(data.categories.map((term) => [String(term.id), term]));
+      if (wanted) {
+        const match = data.categories.find((term) => term.slug === wanted);
+        if (match) filters.set('category', String(match.id));
+        wanted = null;
+      }
       Object.entries(groups).forEach(([key, options]) => {
         const group = filtersPanel.querySelector(`[data-group="${key}"]`);
         group.hidden = options.length === 0;
@@ -383,6 +404,10 @@
           const option = button('', 'clv-option', () => setFilter(key, filters.get(key) === value ? '' : value));
           option.dataset.filter = key;
           option.dataset.value = value;
+          if (key === 'category' && categories.get(value).parent) {
+            option.dataset.parent = categories.get(value).parent;
+            option.classList.add('clv-option-sub');
+          }
           const swatch = key === 'color' && SWATCHES[label.trim().toLocaleLowerCase('pt-BR')];
           if (swatch) {
             const dot = text('span', '', 'clv-swatch');
@@ -477,6 +502,11 @@
       }
     };
 
+    const start = async () => {
+      const filtersReady = loadFilters();
+      if (wanted) await filtersReady;
+      load();
+    };
     const turn = (step) => {
       page += step;
       load();
@@ -485,7 +515,7 @@
     find('.clv-order').addEventListener('change', () => { page = 1; load(); });
     find('.clv-prev').addEventListener('click', () => { if (page > 1) turn(-1); });
     find('.clv-next').addEventListener('click', () => { if (page < pages) turn(1); });
-    find('.clv-retry').addEventListener('click', () => { loadFilters(); load(); });
+    find('.clv-retry').addEventListener('click', start);
     find('.clv-selection-open').addEventListener('click', openSelection);
     find('.clv-selection-retry').addEventListener('click', loadSelection);
     find('.clv-selection-book').addEventListener('click', () => {
@@ -502,7 +532,6 @@
       if (event.detail.key === storageKey && JSON.stringify(event.detail.ids) !== JSON.stringify(ids)) sync(event.detail.ids);
     });
     updateButtons();
-    loadFilters();
-    load();
+    start();
   });
 })();

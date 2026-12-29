@@ -1,5 +1,9 @@
 # Novidades
 
+## 0.16.0
+
+- Janelas, menus, listas de opções, sanfonas e avisos abrem e fecham com suavidade, no painel e no catálogo.
+
 ## 0.15.0
 
 - Fotos em um lugar só: envie várias de uma vez, mude a ordem e escolha a capa. Fotos grandes são reduzidas antes do envio.

@@ -113,7 +113,12 @@
       content.append(text('strong', title));
       if (description) content.append(text('p', description));
       let timer;
-      const dismiss = () => { clearTimeout(timer); item.remove(); };
+      const dismiss = () => {
+        clearTimeout(timer);
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { item.remove(); return; }
+        item.inert = true;
+        item.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 10px' }], { duration: 200, easing: 'ease-out', fill: 'forwards' }).onfinish = () => item.remove();
+      };
       item.append(content);
       if (action) item.append(button(action.label, 'clv-toast-action', () => { dismiss(); action.run(); }));
       item.append(iconButton('x', 'Fechar notificação', 'clv-toast-close', dismiss));

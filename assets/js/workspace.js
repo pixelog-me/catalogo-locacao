@@ -31,6 +31,56 @@
     if (className) element.className = className;
     return element;
   };
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const ease = 'cubic-bezier(.22, .61, .36, 1)';
+  const running = new WeakMap();
+  const floats = '.clva-found, .clva-picked';
+  const reveals = '.clva-recipients, .clva-hours-times, .clva-hours-times [data-second], .clva-unsaved, .clva-form-error, .clva-taken, .clva-help, .clva-add-email, [data-other-time], [data-result-for], [data-deal-name], .clva-dialog-form .clva-field';
+  const play = (element, frames, duration, done) => {
+    running.get(element)?.cancel();
+    const animation = element.animate(frames, { duration, easing: ease });
+    running.set(element, animation);
+    animation.onfinish = () => { running.delete(element); done?.(); };
+    animation.oncancel = () => done?.();
+  };
+  const shape = (element, height = element.offsetHeight) => {
+    const { marginTop, marginBottom, paddingTop, paddingBottom } = getComputedStyle(element);
+    return { height: `${height}px`, opacity: 1, marginTop, marginBottom, paddingTop, paddingBottom, overflow: 'clip' };
+  };
+  const nothing = { height: '0px', opacity: 0, marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px', overflow: 'clip' };
+  const lifted = [{ opacity: 0, translate: '0 8px', filter: 'blur(4px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0)' }];
+  const grow = (element) => { if (!still.matches && element.offsetHeight) play(element, [nothing, shape(element)], 280); };
+  const leave = (element) => {
+    element.inert = true;
+    if (still.matches || !element.offsetHeight) { element.remove(); return; }
+    play(element, [shape(element), nothing], 220, () => element.remove());
+  };
+  const resize = (element, change) => {
+    const before = element.offsetHeight;
+    change();
+    const after = element.offsetHeight;
+    if (!still.matches && before !== after) play(element, [{ height: `${before}px`, overflow: 'clip' }, { height: `${after}px`, overflow: 'clip' }], 260);
+  };
+  const watcher = new MutationObserver((records) => {
+    const first = new Map();
+    records.forEach((record) => { if (!first.has(record.target)) first.set(record.target, record.oldValue !== null); });
+    first.forEach((was, element) => {
+      const now = element.hidden;
+      if (was === now || still.matches || !element.matches(`${floats}, ${reveals}`)) return;
+      running.get(element)?.cancel();
+      if (now) element.hidden = false;
+      const visible = element.offsetHeight > 0;
+      const { display } = getComputedStyle(element);
+      const frames = element.matches(floats) ? lifted : [nothing, shape(element)];
+      if (now) element.hidden = true;
+      if (!visible) return;
+      if (!now) { play(element, frames, 280); return; }
+      element.style.setProperty('display', display, 'important');
+      play(element, [...frames].reverse(), 220, () => element.style.removeProperty('display'));
+    });
+    watcher.takeRecords();
+  });
+  watcher.observe(app, { subtree: true, attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
   const notify = (type, title, message = '') => {
     (confirmDialog.open ? confirmDialog : app).append(region);
     const item = node('div', '', `clva-toast clva-toast-${type}`);
@@ -45,12 +95,13 @@
     close.type = 'button';
     close.setAttribute('aria-label', 'Fechar notificação');
     let timer;
-    const dismiss = () => { clearTimeout(timer); item.remove(); };
+    const dismiss = () => { clearTimeout(timer); if (!item.inert) leave(item); };
     item.addEventListener('clva-dismiss', dismiss);
     close.addEventListener('click', dismiss);
     item.append(symbol, content, close);
     region.append(item);
-    while (region.childElementCount > 3) region.firstElementChild.dispatchEvent(new Event('clva-dismiss'));
+    const shown = [...region.children].filter((toast) => !toast.inert);
+    shown.slice(0, Math.max(0, shown.length - 3)).forEach((toast) => toast.dispatchEvent(new Event('clva-dismiss')));
     const resume = () => { clearTimeout(timer); timer = setTimeout(dismiss, type === 'error' ? 10000 : 6000); };
     item.addEventListener('pointerenter', () => clearTimeout(timer));
     item.addEventListener('pointerleave', () => { if (!item.contains(document.activeElement)) resume(); });
@@ -360,7 +411,7 @@
         if (group && next(group[1]) === day) { group[1] = day; group[2] += 1; } else groups.push([day, day, 1]);
       });
       target.value = ordered.join(',');
-      box.querySelector('[data-list]').replaceChildren(...groups.map((group) => {
+      const rows = groups.map((group) => {
         const title = describe(group);
         return entry(box, title, group[2] > 1 ? `${group[2]} dias` : write(group[0], { weekday: 'long' }), `Desbloquear ${title}`, () => {
           for (let day = group[0]; day <= group[1]; day = next(day)) days.delete(day);
@@ -368,7 +419,9 @@
           markUnsaved(box);
           from.focus();
         });
-      }));
+      });
+      const list = box.querySelector('[data-list]');
+      resize(list, () => list.replaceChildren(...rows));
       box.querySelector('[data-empty]').hidden = groups.length > 0;
     };
     const limits = () => {
@@ -406,12 +459,14 @@
     const merged = () => split(input.value).reduce((list, email) => (list.some((item) => item.toLowerCase() === email.toLowerCase()) ? list : [...list, email]), emails);
     const draw = () => {
       target.value = emails.join(', ');
-      box.querySelector('[data-list]').replaceChildren(...emails.map((email) => entry(box, email, '', `Remover ${email}`, () => {
+      const rows = emails.map((email) => entry(box, email, '', `Remover ${email}`, () => {
         emails = emails.filter((item) => item !== email);
         draw();
         markUnsaved(box);
         input.focus();
-      })));
+      }));
+      const list = box.querySelector('[data-list]');
+      resize(list, () => list.replaceChildren(...rows));
       box.querySelector('[data-empty]').hidden = emails.length > 0;
       box.querySelector('[data-add-row]').hidden = emails.length >= 5;
       box.querySelector('[data-full]').hidden = emails.length < 5;
@@ -661,7 +716,13 @@
     let dragged;
     const attach = (item) => {
       item.draggable = true;
-      item.querySelector('[data-photo-remove]').addEventListener('click', () => { item.remove(); refresh(); });
+      item.querySelector('[data-photo-remove]').addEventListener('click', () => {
+        item.dataset.photo = '0';
+        item.inert = true;
+        refresh();
+        if (still.matches) { item.remove(); refresh(); return; }
+        play(item, [{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(6px)' }], 200, () => { item.remove(); refresh(); });
+      });
       item.querySelector('[data-photo-cover]').addEventListener('click', () => { list.prepend(item); refresh(); });
       item.querySelectorAll('[data-photo-move]').forEach((control) => control.addEventListener('click', () => {
         const next = control.dataset.photoMove === '1' ? item.nextElementSibling : item.previousElementSibling;
@@ -692,6 +753,7 @@
       item.querySelector('img').src = source;
       attach(item);
       list.append(item);
+      if (!still.matches) play(item, [{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0)' }], 300);
       return item;
     };
     const prepare = async (original) => {
@@ -737,9 +799,10 @@
         waiting += 1;
         form.dataset.uploading = 'true';
         queue = queue.then(async () => {
-          if (!item.isConnected) return;
+          if (!item.isConnected || item.inert) return;
           try {
             const result = await upload(image);
+            if (item.inert) return;
             item.dataset.photo = result.id;
             item.classList.remove('is-uploading');
           } catch (error) {
@@ -884,12 +947,16 @@
     form.querySelector('[data-add-deal]').addEventListener('click', () => {
       list.append(form.querySelector('template').content.cloneNode(true));
       refresh();
+      grow(list.lastElementChild);
       list.lastElementChild.querySelector('select').focus();
     });
     list.addEventListener('click', (event) => {
       const remove = event.target.closest('[data-remove-deal]');
       if (!remove) return;
-      remove.closest('[data-deal]').remove();
+      const row = remove.closest('[data-deal]');
+      row.removeAttribute('data-deal');
+      row.querySelectorAll('input, select, button').forEach((control) => { control.disabled = true; });
+      leave(row);
       dirty.add(form);
       refresh();
     });

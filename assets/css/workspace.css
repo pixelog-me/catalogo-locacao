@@ -390,7 +390,6 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-toast-close { width: 32px; height: 32px; margin: -5px 0; border: 0; border-radius: var(--rb); background: none; color: #c9cdd5; font-size: 20px; cursor: pointer; }
 .clva-toast-close:hover { background: rgb(255 255 255 / .12); }
 .clva-confirm { width: min(460px, calc(100vw - 32px)); padding: 26px; border: 0; border-radius: 20px; background: var(--card); color: var(--text); }
-.clva-confirm[open] { animation: clva-in .3s var(--ease); }
 .clva-confirm::backdrop { background: rgb(18 20 24 / .55); }
 .clva-confirm-icon { display: none; }
 .clva-confirm h2 { color: var(--ink); font-size: 19px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
@@ -454,11 +453,11 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-table .clva-pick { width: 1px; padding-right: 0; }
 .clva-app .clva-pick input[type="checkbox"] { margin: 0; vertical-align: middle; }
 .clva-table .is-picked { background: var(--bg); }
-.clva-picked { position: sticky; bottom: 16px; z-index: 20; display: flex; align-items: center; gap: 16px; width: fit-content; max-width: 100%; margin: 0 auto; padding: 10px 10px 10px 18px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); box-shadow: 0 10px 30px -10px rgb(18 20 24 / .3); animation: clva-in .25s var(--ease); }
+.clva-picked { position: sticky; bottom: 16px; z-index: 20; display: flex; align-items: center; gap: 16px; width: fit-content; max-width: 100%; margin: 0 auto; padding: 10px 10px 10px 18px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); box-shadow: 0 10px 30px -10px rgb(18 20 24 / .3); }
 .clva-picked strong { color: var(--ink); white-space: nowrap; }
 .clva-piece-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px; }
 .clva-piece-tools > span { margin-left: auto; color: var(--muted); white-space: nowrap; }
-.clva-piece-tools .clva-search { width: 360px; }
+.clva-piece-tools .clva-search { width: 290px; }
 .clva-piece-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .clva-app .clva-piece-filters select { width: auto; max-width: 220px; padding-right: 36px; text-overflow: ellipsis; }
 .clva-pieces td { line-height: 1.4; }
@@ -512,6 +511,34 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 @keyframes clva-spin { to { transform: rotate(360deg); } }
 @keyframes clva-in { from { opacity: 0; translate: 0 10px; } }
 
+.clva-confirm, .clva-confirm::backdrop, .clva-app .clva-menu { opacity: 0; transition: opacity .2s ease-out, translate .2s ease-out, filter .2s ease-out, overlay .2s allow-discrete, display .2s allow-discrete; }
+.clva-confirm { translate: 0 10px; filter: blur(4px); }
+.clva-app .clva-menu { translate: 0 -6px; filter: blur(3px); }
+.clva-confirm[open], .clva-confirm[open]::backdrop, .clva-app .clva-menu:popover-open { opacity: 1; translate: none; filter: none; transition-duration: .32s; transition-timing-function: var(--ease); }
+.clva-app .clva-menu:popover-open { transition-duration: .22s; }
+@starting-style {
+  .clva-confirm[open], .clva-confirm[open]::backdrop { opacity: 0; }
+  .clva-confirm[open] { translate: 0 14px; filter: blur(6px); }
+  .clva-app .clva-menu:popover-open { opacity: 0; translate: 0 -6px; filter: blur(3px); }
+}
+.clva-app input:is([type="checkbox"], [type="radio"]):not(.clva-switch) { transition: background-color .2s, border-color .2s; }
+.clva-app input:is([type="checkbox"], [type="radio"]):not(.clva-switch):checked::before { animation: clva-check .22s var(--ease); }
+@keyframes clva-check { from { opacity: 0; scale: .5; } }
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .clva-app.clva-app select, .clva-app select::picker(select) { appearance: base-select; }
+    .clva-app.clva-app select { display: flex; align-items: center; gap: 10px; padding-right: 12px; background-image: none; white-space: nowrap; overflow: hidden; cursor: pointer; }
+    .clva-app select::picker-icon { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 3px 0 auto; border: solid currentColor; border-width: 0 1.75px 1.75px 0; rotate: 45deg; transition: rotate .25s var(--ease), margin .25s var(--ease); }
+    .clva-app select:open::picker-icon { margin-top: 4px; rotate: 225deg; }
+    .clva-app select::picker(select) { max-height: min(340px, 60vh); margin: 6px 0; padding: 6px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--card); color: var(--ink); box-shadow: 0 12px 32px -12px rgb(18 20 24 / .35); opacity: 0; translate: 0 -6px; filter: blur(3px); transition: opacity .18s ease-out, translate .18s ease-out, filter .18s ease-out, overlay .18s allow-discrete, display .18s allow-discrete; scrollbar-width: thin; }
+    .clva-app select:open::picker(select) { opacity: 1; translate: none; filter: none; transition-duration: .22s; transition-timing-function: var(--ease); }
+    @starting-style { .clva-app select:open::picker(select) { opacity: 0; translate: 0 -6px; filter: blur(3px); } }
+    .clva-app option { display: flex; align-items: center; gap: 14px; min-height: 38px; padding: 6px 12px; border-radius: var(--rb); color: var(--ink); font-size: 14px; cursor: pointer; }
+    .clva-app option:is(:hover, :focus-visible) { background: var(--soft); outline: 0; }
+    .clva-app option:checked { font-weight: 500; }
+    .clva-app option::checkmark { content: ""; order: 1; flex: none; width: 6px; height: 11px; margin: -3px 3px 0 auto; border: solid currentColor; border-width: 0 1.75px 1.75px 0; rotate: 45deg; }
+  }
+}
 @media (min-width: 640px) { .clva-kpis, .clva-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 760px) {
   .clva-top { padding: 16px 24px 0; }

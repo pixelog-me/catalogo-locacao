@@ -1,0 +1,395 @@
+(() => {
+  'use strict';
+  const app = document.querySelector('.clva-app');
+  if (!app) return;
+  const setSide = (open) => {
+    app.classList.toggle('is-menu-open', open);
+    app.querySelector('[data-side-open]').setAttribute('aria-expanded', String(open));
+  };
+  const toggle = app.querySelector('[data-side-toggle]');
+  const labelSide = () => {
+    const mini = app.classList.contains('is-mini');
+    const label = mini ? 'Abrir menu' : 'Recolher menu';
+    toggle.setAttribute('aria-expanded', String(!mini));
+    toggle.setAttribute('aria-label', label);
+    toggle.title = label;
+  };
+  toggle.addEventListener('click', () => {
+    if (app.classList.contains('is-menu-open')) { setSide(false); return; }
+    const mini = app.classList.toggle('is-mini');
+    try { localStorage.setItem('clva-side', mini ? 'mini' : 'open'); } catch { /* Only this page. */ }
+    labelSide();
+  });
+  labelSide();
+  app.querySelector('[data-side-open]').addEventListener('click', () => { setSide(true); toggle.focus(); });
+  app.querySelector('[data-scrim]').addEventListener('click', () => setSide(false));
+  const region = app.querySelector('.clva-toasts');
+  const confirmDialog = app.querySelector('.clva-confirm:not(.clva-dialog)');
+  const node = (tag, value, className) => {
+    const element = document.createElement(tag);
+    element.textContent = value;
+    if (className) element.className = className;
+    return element;
+  };
+  const notify = (type, title, message = '') => {
+    (confirmDialog.open ? confirmDialog : app).append(region);
+    const item = node('div', '', `clva-toast clva-toast-${type}`);
+    item.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    item.setAttribute('aria-atomic', 'true');
+    const symbol = node('span', type === 'success' ? '✓' : type === 'error' ? '!' : 'i', 'clva-toast-symbol');
+    symbol.setAttribute('aria-hidden', 'true');
+    const content = node('div', '');
+    content.append(node('strong', title));
+    if (message) content.append(node('p', message));
+    const close = node('button', '×', 'clva-toast-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Fechar notificação');
+    let timer;
+    const dismiss = () => { clearTimeout(timer); item.remove(); };
+    item.addEventListener('clva-dismiss', dismiss);
+    close.addEventListener('click', dismiss);
+    item.append(symbol, content, close);
+    region.append(item);
+    while (region.childElementCount > 3) region.firstElementChild.dispatchEvent(new Event('clva-dismiss'));
+    const resume = () => { clearTimeout(timer); timer = setTimeout(dismiss, type === 'error' ? 10000 : 6000); };
+    item.addEventListener('pointerenter', () => clearTimeout(timer));
+    item.addEventListener('pointerleave', () => { if (!item.contains(document.activeElement)) resume(); });
+    item.addEventListener('focusin', () => clearTimeout(timer));
+    item.addEventListener('focusout', (event) => { if (!item.contains(event.relatedTarget)) resume(); });
+    resume();
+  };
+  const flashKey = `clva-flash:${app.dataset.api}`;
+  const redirect = (url, message) => {
+    try { sessionStorage.setItem(flashKey, message); } catch { /* The operation still succeeded. */ }
+    window.location.assign(url);
+  };
+  try {
+    const message = sessionStorage.getItem(flashKey);
+    if (message) { sessionStorage.removeItem(flashKey); notify('success', message); }
+  } catch { /* Storage is optional. */ }
+  const send = async (route, data) => {
+    const url = new URL(app.dataset.api);
+    if (url.searchParams.has('rest_route')) url.searchParams.set('rest_route', `${url.searchParams.get('rest_route').replace(/\/$/, '')}/${route}`);
+    else url.pathname = `${url.pathname.replace(/\/$/, '')}/${route}`;
+    const response = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': app.dataset.nonce }, body: JSON.stringify(data) });
+    let result;
+    try { result = await response.json(); } catch { throw new Error('O servidor não respondeu como esperado. Seus dados permanecem no formulário.'); }
+    if (!response.ok) throw Object.assign(new Error(result.message || 'Não foi possível salvar. Atualize a página se sua sessão tiver expirado.'), { code: result.code });
+    return result;
+  };
+  const finder = app.querySelector('[data-find]');
+  const query = finder.querySelector('input[type="search"]');
+  const found = finder.querySelector('.clva-found');
+  let findTimer;
+  let findSequence = 0;
+  const closeFound = () => { found.hidden = true; query.setAttribute('aria-expanded', 'false'); };
+  const group = (title, items) => {
+    if (!items.length) return [];
+    return [node('p', title), ...items.map((item) => {
+      const link = node('a', '');
+      link.href = item.url;
+      if (item.image) { const image = document.createElement('img'); image.src = item.image; image.alt = ''; link.append(image); }
+      const text = node('span', '');
+      text.append(node('b', item.title), node('small', item.detail));
+      link.append(text);
+      return link;
+    })];
+  };
+  query.addEventListener('input', () => {
+    clearTimeout(findTimer);
+    const term = query.value.trim();
+    const current = ++findSequence;
+    if (term.length < 2) { closeFound(); return; }
+    findTimer = setTimeout(async () => {
+      let content;
+      try {
+        const result = await send('find', { q: term });
+        content = [...group('Clientes', result.visits), ...group('Peças', result.products)];
+        if (!content.length) content = [node('p', 'Nada encontrado.')];
+      } catch { content = [node('p', 'Não foi possível buscar agora.')]; }
+      if (current !== findSequence) return;
+      found.replaceChildren(...content);
+      found.hidden = false;
+      query.setAttribute('aria-expanded', 'true');
+    }, 250);
+  });
+  finder.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { closeFound(); query.focus(); }
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key) || found.hidden) return;
+    const links = [query, ...found.querySelectorAll('a')];
+    event.preventDefault();
+    links[(links.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length].focus();
+  });
+  document.addEventListener('click', (event) => { if (!finder.contains(event.target)) closeFound(); });
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); query.focus(); query.select(); }
+    if (event.key === 'Escape') setSide(false);
+  });
+  const dirty = new Set();
+  const readHours = (form) => {
+    const hours = Array.from({ length: 7 }, () => []);
+    form.querySelectorAll('[data-day]').forEach((row) => {
+      if (!row.querySelector('[data-open]').checked) return;
+      hours[Number(row.dataset.day)] = [...row.querySelectorAll('[data-range]:not([hidden])')].map((range) => [...range.querySelectorAll('input')].map((input) => input.value));
+    });
+    return hours;
+  };
+  app.querySelectorAll('form[data-save]').forEach((form) => {
+    let validationNotice = 0;
+    form.addEventListener('invalid', (event) => {
+      event.target.setAttribute('aria-invalid', 'true');
+      if (Date.now() - validationNotice > 1000) {
+        notify('error', 'Revise o formulário', 'Preencha os campos obrigatórios e confira os valores informados.');
+        validationNotice = Date.now();
+      }
+    }, true);
+    form.addEventListener('input', (event) => event.target.removeAttribute('aria-invalid'));
+    form.addEventListener('input', () => dirty.add(form));
+    form.addEventListener('change', () => dirty.add(form));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (form.dataset.busy) return;
+      const kind = form.dataset.save;
+      const data = new FormData(form);
+      const value = (name) => String(data.get(name) ?? '');
+      const numbers = (name) => data.getAll(name).map(Number).filter(Number.isSafeInteger);
+      let payload;
+      if (kind === 'product') payload = {
+        id: Number(value('id')), title: value('title'), description: value('description'), status: value('status'), active: data.has('active'),
+        code: value('code'), size: value('size'), color: value('color'), price: value('price'),
+        cover: Number(value('clv[cover]') || 0), gallery: value('clv[gallery]').split(',').filter(Boolean).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0), categories: numbers('categories[]'),
+      };
+      if (kind === 'category') payload = { id: Number(value('id')), name: value('name') };
+      if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates'), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), accent: value('accent') };
+      const time = value('slot') === 'other' ? value('time') : value('slot');
+      if (kind === 'visit') payload = {
+        ...Object.fromEntries(['name', 'phone', 'email', 'source', 'event_type', 'event_date', 'event_place', 'notes', 'date'].map((name) => [name, value(name)])),
+        time, products: numbers('products[]'), force: false,
+      };
+      if (kind === 'reschedule') payload = { id: Number(value('id')), date: value('date'), time, force: false };
+      if (kind === 'result') payload = {
+        id: Number(value('id')), outcome: value('outcome'), reason: value('reason'), notes: value('notes'), event_date: value('event_date'),
+        items: value('outcome') === 'won' ? [...form.querySelectorAll('[data-deals] [data-deal]')].map((row) => ({
+          product: Number(row.querySelector('[data-deal-product]').value || 0), name: row.querySelector('[data-deal-name] input').value,
+          kind: row.querySelector('[data-deal-kind]').value, amount: row.querySelector('[data-deal-amount]').value,
+        })) : [],
+      };
+      const submit = form.querySelector('[type="submit"]');
+      const original = [...submit.childNodes];
+      const errorBox = form.querySelector('.clva-form-error');
+      errorBox.hidden = true;
+      form.dataset.busy = 'true';
+      form.setAttribute('aria-busy', 'true');
+      submit.disabled = true;
+      submit.replaceChildren(node('span', '', 'clva-spinner'), node('span', 'Salvando…'));
+      try {
+        let result;
+        try { result = await send(kind, payload); } catch (error) {
+          if (error.code !== 'clv_conflict') throw error;
+          if (!(await askConfirmation('Encaixar mesmo assim?', `${error.message} A visita será marcada fora da agenda normal.`, 'Sim, encaixar'))) return;
+          result = await send(kind, { ...payload, force: true });
+        }
+        dirty.delete(form);
+        app.querySelectorAll('.clva-toast-error').forEach((item) => item.dispatchEvent(new Event('clva-dismiss')));
+        if (result.id) {
+          form.elements.namedItem('id').value = result.id;
+          if (result.edit_url) {
+            window.history.replaceState(null, '', result.edit_url);
+            app.querySelector('.clva-page-heading h1').textContent = 'Editar peça';
+          }
+        }
+        if (result.redirect) { redirect(result.redirect, result.message); return; }
+        notify('success', result.message, 'Suas alterações já foram aplicadas.');
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.hidden = false;
+        notify('error', 'Não foi possível salvar', error.message);
+      } finally {
+        delete form.dataset.busy;
+        form.setAttribute('aria-busy', 'false');
+        submit.disabled = false;
+        submit.replaceChildren(...original);
+      }
+    });
+  });
+  window.addEventListener('beforeunload', (event) => {
+    if (dirty.size) { event.preventDefault(); event.returnValue = ''; }
+  });
+  const askConfirmation = (title, message, action) => new Promise((resolve) => {
+    const yes = confirmDialog.querySelector('[data-confirm]');
+    const no = confirmDialog.querySelector('[data-cancel]');
+    confirmDialog.querySelector('h2').textContent = title;
+    confirmDialog.querySelector('p').textContent = message;
+    yes.textContent = action;
+    let decision = false;
+    const approve = () => { decision = true; confirmDialog.close(); };
+    const cancel = () => confirmDialog.close();
+    const finish = () => {
+      yes.removeEventListener('click', approve);
+      no.removeEventListener('click', cancel);
+      app.append(region);
+      resolve(decision);
+    };
+    yes.addEventListener('click', approve);
+    no.addEventListener('click', cancel);
+    confirmDialog.addEventListener('close', finish, { once: true });
+    confirmDialog.showModal();
+    no.focus();
+  });
+  app.querySelectorAll('[data-product-op]').forEach((control) => control.addEventListener('click', async () => {
+    if (control.disabled) return;
+    control.disabled = true;
+    const operation = control.dataset.productOp;
+    try {
+      if (operation === 'trash' && !(await askConfirmation('Mover para a lixeira?', 'A peça deixará de aparecer no catálogo. Você poderá restaurá-la pela aba Lixeira.', 'Sim, mover para a lixeira'))) return;
+      const result = await send('product-state', { id: Number(control.dataset.id), operation });
+      redirect(window.location.href, result.message);
+    } catch (error) { notify('error', 'A alteração não foi aplicada', error.message); }
+    finally { control.disabled = false; }
+  }));
+  app.querySelectorAll('[data-visit-status]').forEach((control) => control.addEventListener('click', async () => {
+    if (control.disabled) return;
+    control.disabled = true;
+    const status = control.dataset.visitStatus;
+    try {
+      if (status === 'cancelled' && !(await askConfirmation('Cancelar esta visita?', 'O horário volta a ficar livre para outras clientes. Se a confirmação para a cliente estiver ligada, ela recebe um aviso por e-mail.', 'Sim, cancelar visita'))) return;
+      if ('hasResult' in control.dataset && !(await askConfirmation('Voltar para confirmado?', 'O resultado registrado nesta visita será apagado, com as peças e os valores.', 'Sim, apagar resultado'))) return;
+      const result = await send('appointment-status', { id: Number(control.dataset.id), status });
+      redirect(window.location.href, result.message);
+    } catch (error) { notify('error', 'A alteração não foi aplicada', error.message); }
+    finally { control.disabled = false; }
+  }));
+  app.querySelectorAll('[data-accent]').forEach((box) => {
+    const target = box.querySelector('[name="accent"]');
+    const custom = box.querySelector('input[type="color"]');
+    const paint = (color) => {
+      target.value = color;
+      const light = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((part) => (part <= .03928 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)).reduce((sum, part, index) => sum + part * [.2126, .7152, .0722][index], 0);
+      app.style.setProperty('--p', color);
+      app.style.setProperty('--on', 1.05 / (light + .05) >= 3 ? '#ffffff' : '#191b20');
+      box.querySelectorAll('[data-color]').forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.color === color)));
+      custom.parentElement.classList.toggle('is-on', !box.querySelector(`[data-color="${color}"]`));
+      dirty.add(box.closest('form'));
+    };
+    box.querySelectorAll('[data-color]').forEach((item) => item.addEventListener('click', () => { custom.value = item.dataset.color; paint(item.dataset.color); }));
+    custom.addEventListener('input', () => paint(custom.value));
+  });
+  const showDay = (row, open, second) => {
+    row.querySelector('[data-open]').checked = open;
+    row.querySelector('.clva-hours-times').hidden = !open;
+    row.querySelector('.clva-hours-closed').hidden = open;
+    row.querySelector('[data-second]').hidden = !second;
+    row.querySelector('[data-toggle-second]').textContent = second ? 'Tirar pausa' : 'Adicionar pausa';
+  };
+  app.querySelectorAll('[data-day]').forEach((row) => {
+    const second = row.querySelector('[data-second]');
+    row.querySelector('[data-open]').addEventListener('change', (event) => showDay(row, event.target.checked, !second.hidden));
+    row.querySelector('[data-toggle-second]').addEventListener('click', () => {
+      const adding = second.hidden;
+      if (adding) {
+        const [, close] = row.querySelector('[data-range]').querySelectorAll('input');
+        const [, end] = second.querySelectorAll('input');
+        if (close.value > '14:00') { end.value = close.value; close.value = '12:00'; }
+      } else {
+        const [, end] = second.querySelectorAll('input');
+        row.querySelector('[data-range]').querySelectorAll('input')[1].value = end.value;
+      }
+      showDay(row, true, adding);
+      dirty.add(row.closest('form'));
+    });
+  });
+  app.querySelector('[data-copy-hours]')?.addEventListener('click', () => {
+    const from = app.querySelector('[data-day="1"]');
+    const values = [...from.querySelectorAll('input[type="time"]')].map((input) => input.value);
+    ['2', '3', '4', '5'].forEach((day) => {
+      const row = app.querySelector(`[data-day="${day}"]`);
+      row.querySelectorAll('input[type="time"]').forEach((input, index) => { input.value = values[index]; });
+      showDay(row, from.querySelector('[data-open]').checked, !from.querySelector('[data-second]').hidden);
+    });
+    dirty.add(from.closest('form'));
+    notify('info', 'Horário copiado', 'Confira e salve as configurações.');
+  });
+  app.querySelectorAll('[data-schedule]').forEach((box) => {
+    const date = box.querySelector('[name="date"]');
+    const slot = box.querySelector('[name="slot"]');
+    const other = box.querySelector('[data-other-time]');
+    const time = other.querySelector('input');
+    let sequence = 0;
+    const choose = () => {
+      other.hidden = slot.value !== 'other';
+      time.required = slot.value === 'other';
+    };
+    const option = (value, label) => { const item = node('option', label); item.value = value; return item; };
+    slot.addEventListener('change', choose);
+    date.addEventListener('change', async () => {
+      const current = ++sequence;
+      slot.disabled = true;
+      slot.replaceChildren(option('', date.value ? 'Carregando…' : 'Escolha a data'));
+      choose();
+      if (!date.value) return;
+      let first = 'Escolha o horário';
+      let times = [];
+      try {
+        const day = await send('day', { date: date.value, except: Number(box.dataset.except) });
+        times = day.times;
+        if (!times.length) first = day.open ? 'Sem horário livre' : 'Loja fechada neste dia';
+      } catch { first = 'Horários indisponíveis agora'; }
+      if (current !== sequence) return;
+      slot.replaceChildren(option('', first), ...times.map((value) => option(value, value)), option('other', 'Outro horário'));
+      slot.disabled = false;
+    });
+  });
+  app.querySelectorAll('[data-filter-list]').forEach((input) => {
+    const items = [...document.getElementById(input.dataset.filterList).children];
+    const plain = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    input.addEventListener('input', () => items.forEach((item) => { item.hidden = !plain(item.textContent).includes(plain(input.value)) && !item.querySelector('input').checked; }));
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') event.preventDefault(); });
+  });
+  app.querySelectorAll('form[data-save="result"]').forEach((form) => {
+    const list = form.querySelector('[data-deals]');
+    const total = form.querySelector('[data-deal-total]');
+    const amount = (text) => {
+      const clean = text.replace(/[R$\s]/g, '');
+      return Number(/,|^\d{1,3}(\.\d{3})+$/.test(clean) ? clean.replace(/\./g, '').replace(',', '.') : clean) || 0;
+    };
+    const refresh = () => {
+      const outcome = form.elements.namedItem('outcome').value;
+      form.querySelectorAll('[data-result-for]').forEach((part) => {
+        const active = part.dataset.resultFor.split(' ').includes(outcome);
+        part.hidden = !active;
+        part.disabled = !active;
+      });
+      const rows = [...list.querySelectorAll('[data-deal]')];
+      rows.forEach((row) => {
+        const product = row.querySelector('[data-deal-product]');
+        const name = row.querySelector('[data-deal-name]');
+        product.required = true;
+        name.hidden = product.value !== '0';
+        name.querySelector('input').required = product.value === '0';
+        row.querySelector('[data-remove-deal]').hidden = rows.length === 1;
+      });
+      const sum = rows.reduce((value, row) => value + amount(row.querySelector('[data-deal-amount]').value), 0);
+      total.textContent = rows.length > 1 && sum ? `Total: ${sum.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}` : '';
+    };
+    form.addEventListener('change', refresh);
+    form.addEventListener('input', refresh);
+    form.querySelector('[data-add-deal]').addEventListener('click', () => {
+      list.append(form.querySelector('template').content.cloneNode(true));
+      refresh();
+      list.lastElementChild.querySelector('select').focus();
+    });
+    list.addEventListener('click', (event) => {
+      const remove = event.target.closest('[data-remove-deal]');
+      if (!remove) return;
+      remove.closest('[data-deal]').remove();
+      dirty.add(form);
+      refresh();
+    });
+    refresh();
+  });
+  app.querySelector('[data-auto-open]')?.showModal();
+  app.querySelectorAll('[data-open-dialog]').forEach((control) => control.addEventListener('click', () => document.getElementById(control.dataset.openDialog).showModal()));
+  app.querySelectorAll('[data-close-dialog]').forEach((control) => control.addEventListener('click', () => control.closest('dialog').close()));
+  app.querySelectorAll('.clva-dialog').forEach((dialog) => dialog.addEventListener('close', () => dirty.delete(dialog.querySelector('form'))));
+  app.querySelectorAll('[data-submit-on-change]').forEach((control) => control.addEventListener('change', () => control.form.submit()));
+})();

@@ -1,0 +1,15 @@
+.clv-admin .clv-panel {
+  max-width: 760px;
+  padding: 16px 24px;
+  background: #fff;
+  border: 1px solid #c3c4c7;
+}
+.clv-admin .clv-day { display: inline-block; margin: 0 16px 12px 0; }
+.clv-admin .clv-media { margin-bottom: 24px; }
+.clv-admin .clv-media-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.clv-admin .clv-media-preview img { width: 96px; height: 96px; object-fit: cover; }
+.clv-admin input.regular-text, .clv-admin textarea.regular-text { max-width: 100%; }
+@media (max-width: 600px) {
+  .clv-admin .clv-panel { padding: 12px; }
+  .clv-admin .clv-panel .button { margin-bottom: 8px; }
+}

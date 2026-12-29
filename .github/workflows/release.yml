@@ -1,0 +1,33 @@
+name: Publicar versão
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir versão
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^ \* Version: *//p' catalogo-locacao.php | tr -d '\r')
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          grep -q "'CLV_VERSION', '$version'" catalogo-locacao.php
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Conferir PHP
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Gerar arquivos
+        if: steps.v.outputs.new == 'yes'
+        run: bash .github/build.sh "$RUNNER_TEMP/out"
+      - name: Publicar
+        if: steps.v.outputs.new == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: gh release create "v$VERSION" "$RUNNER_TEMP/out/catalogo-locacao.zip" "$RUNNER_TEMP/out/update.json" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/out/notes.txt"

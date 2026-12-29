@@ -1,0 +1,346 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+
+/** Custom administrative workspace. All mutations use authenticated WP REST. */
+final class CLV_Workspace {
+	private static $pages = array( 'clv', 'clv-stats', 'clv-products', 'clv-categories', 'clv-appointments', 'clv-settings' );
+
+	public static function boot() {
+		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+		add_filter( 'login_redirect', array( __CLASS__, 'login_redirect' ), 100, 3 );
+		add_filter( 'admin_body_class', function ( $classes ) { return self::is_workspace() ? $classes . ' clva-workspace' : $classes; } );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+	}
+
+	public static function is_workspace() {
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		return in_array( $page, self::$pages, true );
+	}
+
+	public static function assets() {
+		if ( ! self::is_workspace() ) { return; }
+		wp_enqueue_style( 'clva-workspace', CLV_URL . 'assets/css/workspace.css', array(), CLV_VERSION );
+		wp_enqueue_script( 'clva-workspace', CLV_URL . 'assets/js/workspace.js', array(), CLV_VERSION, true );
+		if ( isset( $_GET['page'] ) && in_array( $_GET['page'], array( 'clv', 'clv-stats' ), true ) ) { wp_enqueue_script( 'clva-panel', CLV_URL . 'assets/js/panel.js', array(), CLV_VERSION, true ); }
+		if ( isset( $_GET['page'] ) && 'clv-products' === $_GET['page'] ) {
+			wp_enqueue_media();
+			wp_enqueue_script( 'clv-admin', CLV_URL . 'assets/js/admin.js', array( 'media-views' ), CLV_VERSION, true );
+		}
+	}
+
+	public static function url( $page, $args = array() ) {
+		return add_query_arg( array_merge( array( 'page' => $page ), $args ), admin_url( 'admin.php' ) );
+	}
+
+	/** Lucide icons (see assets/images/lucide-LICENSE.txt). */
+	public static function icon( $name ) {
+		$paths = array(
+			'home' => '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+			'box' => '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>',
+			'category' => '<path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"/><path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"/><circle cx="10.5" cy="6.5" r=".5" fill="currentColor"/>',
+			'calendar' => '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+			'settings' => '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+			'arrow' => '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+			'plus' => '<path d="M5 12h14"/><path d="M12 5v14"/>',
+			'search' => '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+			'external' => '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+			'check' => '<path d="M20 6 9 17l-5-5"/>',
+			'info' => '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+			'chart-no-axes-combined' => '<path d="M12 16v5"/><path d="M16 14.639V21"/><path d="M20 10.656V21"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18.463V21"/><path d="M8 14.656V21"/>',
+			'inbox' => '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"/>',
+			'message-circle' => '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
+			'handshake' => '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
+			'chevron-right' => '<path d="m9 18 6-6-6-6"/>',
+			'chevron-left' => '<path d="m15 18-6-6 6-6"/>',
+			'chevron-down' => '<path d="m6 9 6 6 6-6"/>',
+			'trending-up' => '<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
+			'trending-down' => '<path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/>',
+			'clipboard-list' => '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+			'image' => '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+			'eye' => '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+			'map-pin' => '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+			'banknote' => '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+			'percent' => '<line x1="19" x2="5" y1="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+			'download' => '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+			'menu' => '<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>',
+			'panel-left-close' => '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+			'panel-left-open' => '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>',
+			'log-out' => '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>',
+			'circle-check' => '<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>',
+			'clock' => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+			'user-x' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/>',
+			'circle-x' => '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+			'palette' => '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>',
+			'mail' => '<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>',
+			'calendar-clock' => '<path d="M16 2v3"/><path d="M17 15.5v1.7l1 .625"/><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"/><path d="M3 9h9.873"/><path d="M8 2v3"/><circle cx="17" cy="17" r="5"/>',
+			'calendar-off' => '<path d="M16 2v3"/><path d="m2 2 20 20"/><path d="M21 9h-5.5"/><path d="M3 9h6"/><path d="M3.586 3.586A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 1.414-.586"/><path d="M8.656 3H19a2 2 0 0 1 2 2v10.344"/>',
+		);
+		return '<svg class="clva-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? $paths['info'] ) . '</svg>';
+	}
+
+	/** Signing in opens this panel. Links to a specific screen keep their destination. */
+	public static function login_redirect( $redirect_to, $requested, $user ) {
+		$path = untrailingslashit( (string) wp_parse_url( (string) $requested, PHP_URL_PATH ) );
+		$default = untrailingslashit( (string) wp_parse_url( admin_url(), PHP_URL_PATH ) );
+		$generic = '' === (string) $requested || ( in_array( $path, array( $default, $default . '/index.php' ), true ) && ! wp_parse_url( $requested, PHP_URL_QUERY ) );
+		return $user instanceof WP_User && $user->has_cap( 'manage_options' ) && $generic ? self::url( 'clv' ) : $redirect_to;
+	}
+
+	/** Public page that shows the catalog, or the home page when there is none. */
+	public static function catalog_url() {
+		$pages = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'meta_key' => '_wp_page_template', 'meta_value' => 'clv-catalog-canvas.php', 'posts_per_page' => 1, 'fields' => 'ids' ) );
+		return $pages ? get_permalink( $pages[0] ) : '';
+	}
+
+	private static function start( $active, $title, $subtitle ) {
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Acesso não autorizado.', '', array( 'response' => 403 ) ); }
+		include CLV_PATH . 'templates/admin/shell-start.php';
+	}
+
+	private static function end() {
+		include CLV_PATH . 'templates/admin/shell-end.php';
+	}
+
+	public static function dashboard() {
+		self::start( 'clv', 'Início', '' );
+		$data = CLV_Stats::home();
+		include CLV_PATH . 'templates/admin/dashboard.php';
+		self::end();
+	}
+
+	public static function stats() {
+		$period = isset( $_GET['periodo'] ) && is_string( $_GET['periodo'] ) && isset( CLV_Stats::periods()[ $_GET['periodo'] ] ) ? $_GET['periodo'] : '30';
+		self::start( 'clv-stats', 'Estatísticas', '' );
+		$report = CLV_Stats::report( $period );
+		include CLV_PATH . 'templates/admin/stats.php';
+		self::end();
+	}
+
+	public static function money( $value ) {
+		return 'R$ ' . number_format( $value, 0 === (int) round( $value * 100 ) % 100 ? 0 : 2, ',', '.' );
+	}
+
+	public static function find( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'q' ), 'properties' => array( 'q' => array( 'type' => 'string', 'maxLength' => 100 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$q = sanitize_text_field( $data['q'] );
+		if ( mb_strlen( $q ) < 2 ) { return rest_ensure_response( array( 'visits' => array(), 'products' => array() ) ); }
+		$visits = array_map( function ( $visit ) {
+			return array( 'title' => $visit->customer_name, 'detail' => CLV_Appointments::when( $visit->starts_at ) . ' · ' . CLV_Appointments::badge( $visit )[0], 'url' => self::url( 'clv-appointments', array( 'view' => $visit->id ) ) );
+		}, array_slice( CLV_Appointments::search( 'all', 'all', $q, 1 )['visits'], 0, 5 ) );
+		$base = array( 'post_type' => CLV_Products::TYPE, 'post_status' => array( 'publish', 'draft' ), 'posts_per_page' => 5, 'fields' => 'ids', 'no_found_rows' => true );
+		$ids = array_slice( array_unique( array_merge( get_posts( $base + array( 's' => $q, 'suppress_filters' => false ) ), get_posts( $base + array( 'meta_query' => array( array( 'key' => '_clv_code', 'value' => $q, 'compare' => 'LIKE' ) ) ) ) ) ), 0, 5 );
+		$products = array_map( function ( $id ) {
+			return array( 'title' => get_post( $id )->post_title, 'detail' => get_post_meta( $id, '_clv_code', true ) ?: 'Sem código', 'image' => (string) get_the_post_thumbnail_url( $id, 'thumbnail' ), 'url' => self::url( 'clv-products', array( 'edit' => $id ) ) );
+		}, $ids );
+		return rest_ensure_response( compact( 'visits', 'products' ) );
+	}
+
+	public static function products() {
+		$is_editor = isset( $_GET['edit'] ) || isset( $_GET['new'] );
+		self::start( 'clv-products', $is_editor ? ( isset( $_GET['edit'] ) ? 'Editar peça' : 'Nova peça' ) : 'Peças', $is_editor ? '' : 'Tudo o que aparece no catálogo do site.' );
+		if ( $is_editor ) {
+			$id = isset( $_GET['edit'] ) && is_scalar( $_GET['edit'] ) ? absint( $_GET['edit'] ) : 0;
+			$product = $id ? get_post( $id ) : null;
+			if ( $id && ( ! $product || CLV_Products::TYPE !== $product->post_type || 'trash' === $product->post_status ) ) {
+				echo '<div class="clva-alert">Peça não encontrada. Volte para a lista de peças.</div>';
+			} else {
+				$terms = get_terms( array( 'taxonomy' => CLV_Products::CATEGORY, 'hide_empty' => false ) );
+				$selected = $id ? wp_get_object_terms( $id, CLV_Products::CATEGORY, array( 'fields' => 'ids' ) ) : array();
+				include CLV_PATH . 'templates/admin/product-form.php';
+			}
+		} else {
+			$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
+			$status = isset( $_GET['status'] ) && is_string( $_GET['status'] ) ? sanitize_key( $_GET['status'] ) : 'all';
+			if ( ! in_array( $status, array( 'all', 'publish', 'draft', 'trash' ), true ) ) { $status = 'all'; }
+			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+			$issue = isset( $_GET['falta'] ) && in_array( $_GET['falta'], array( 'foto', 'categoria' ), true ) ? $_GET['falta'] : '';
+			$filter = 'foto' === $issue ? array( 'meta_query' => array( array( 'key' => '_thumbnail_id', 'compare' => 'NOT EXISTS' ) ) ) : ( 'categoria' === $issue ? array( 'tax_query' => array( array( 'taxonomy' => CLV_Products::CATEGORY, 'operator' => 'NOT EXISTS' ) ) ) : array() );
+			$query = new WP_Query( array( 'post_type' => CLV_Products::TYPE, 'post_status' => 'all' === $status ? array( 'publish', 'draft', 'private', 'pending', 'future' ) : $status, 's' => $search, 'posts_per_page' => 15, 'paged' => $page, 'orderby' => 'modified', 'order' => 'DESC' ) + $filter );
+			include CLV_PATH . 'templates/admin/products.php';
+		}
+		self::end();
+	}
+
+	public static function categories() {
+		self::start( 'clv-categories', 'Categorias', 'Elas viram os filtros do catálogo no site.' );
+		$terms = get_terms( array( 'taxonomy' => CLV_Products::CATEGORY, 'hide_empty' => false ) );
+		$id = isset( $_GET['edit'] ) && is_scalar( $_GET['edit'] ) ? absint( $_GET['edit'] ) : 0;
+		$term = $id ? get_term( $id, CLV_Products::CATEGORY ) : null;
+		if ( is_wp_error( $term ) ) { $term = null; }
+		include CLV_PATH . 'templates/admin/categories.php';
+		self::end();
+	}
+
+	public static function appointments() {
+		self::start( 'clv-appointments', isset( $_GET['new'] ) ? 'Nova visita' : 'Agendamentos', isset( $_GET['new'] ) ? 'Para quem marcou por WhatsApp, telefone ou na loja.' : 'Todas as visitas, do pedido ao resultado.' );
+		$id = isset( $_GET['view'] ) && is_scalar( $_GET['view'] ) ? absint( $_GET['view'] ) : 0;
+		if ( isset( $_GET['new'] ) ) {
+			$products = get_posts( array( 'post_type' => CLV_Products::TYPE, 'post_status' => 'publish', 'posts_per_page' => 500, 'orderby' => 'title', 'order' => 'ASC' ) );
+			include CLV_PATH . 'templates/admin/visit-form.php';
+		} elseif ( $id ) {
+			$visit = CLV_Appointments::find( $id );
+			$deals = CLV_Deals::of( $id );
+			if ( $visit ) { include CLV_PATH . 'templates/admin/appointment.php'; } else { echo '<div class="clva-alert">Agendamento não encontrado. Volte para a lista de agendamentos.</div>'; }
+		} else {
+			$choice = function ( $key, $allowed, $default ) {
+				$value = isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ? sanitize_key( $_GET[ $key ] ) : $default;
+				return in_array( $value, $allowed, true ) ? $value : $default;
+			};
+			$status = $choice( 'status', array_merge( array( 'all', 'overdue', 'deciding' ), array_keys( CLV_Appointments::statuses() ) ), 'all' );
+			$period = $choice( 'period', array_keys( CLV_Appointments::periods() ), 'upcoming' );
+			$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
+			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
+			$result = CLV_Appointments::search( $status, $period, $search, $page );
+			include CLV_PATH . 'templates/admin/appointments.php';
+		}
+		self::end();
+	}
+
+	public static function settings() {
+		self::start( 'clv-settings', 'Configurações', 'Horários, avisos e a cor do painel.' );
+		$s = CLV_Settings::get();
+		include CLV_PATH . 'templates/admin/settings.php';
+		self::end();
+	}
+
+	public static function routes() {
+		foreach ( array( 'product' => 'save_product', 'product-state' => 'product_state', 'category' => 'save_category', 'settings' => 'save_settings', 'appointment-status' => 'appointment_status', 'visit' => 'save_visit', 'reschedule' => 'reschedule', 'result' => 'save_result', 'day' => 'day', 'find' => 'find' ) as $route => $callback ) {
+			register_rest_route( CLV_Catalog::API, '/admin/' . $route, array( 'methods' => WP_REST_Server::CREATABLE, 'permission_callback' => function () { return current_user_can( 'manage_options' ); }, 'callback' => array( __CLASS__, $callback ) ) );
+		}
+	}
+
+	private static function input( $request, $schema ) {
+		$data = $request->get_json_params();
+		if ( ! is_array( $data ) ) { return new WP_Error( 'clva_input', 'Dados inválidos.', array( 'status' => 400 ) ); }
+		$valid = rest_validate_value_from_schema( $data, $schema );
+		if ( is_wp_error( $valid ) ) { return new WP_Error( 'clva_input', 'Revise os campos informados. ' . $valid->get_error_message(), array( 'status' => 400 ) ); }
+		return rest_sanitize_value_from_schema( $data, $schema );
+	}
+
+	/** Validate all fields before changing posts, metadata or taxonomy links. */
+	public static function save_product( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'title', 'description', 'status', 'active', 'code', 'size', 'color', 'price', 'cover', 'gallery', 'categories' ), 'properties' => array(
+			'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'title' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 190 ),
+			'description' => array( 'type' => 'string', 'maxLength' => 20000 ), 'status' => array( 'type' => 'string', 'enum' => array( 'publish', 'draft' ) ), 'active' => array( 'type' => 'boolean' ),
+			'code' => array( 'type' => 'string', 'maxLength' => 100 ), 'size' => array( 'type' => 'string', 'maxLength' => 100 ), 'color' => array( 'type' => 'string', 'maxLength' => 100 ),
+			'price' => array( 'type' => 'string', 'pattern' => '^(?:|\d{1,8}(?:[.,]\d{1,2})?)$' ), 'cover' => array( 'type' => 'integer', 'minimum' => 0 ),
+			'gallery' => array( 'type' => 'array', 'maxItems' => 50, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ), 'categories' => array( 'type' => 'array', 'maxItems' => 50, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
+		) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$title = sanitize_text_field( $data['title'] );
+		if ( '' === $title ) { return new WP_Error( 'clva_title', 'Informe o nome da peça.', array( 'status' => 400 ) ); }
+		$id = $data['id'];
+		$post = $id ? get_post( $id ) : null;
+		if ( $id && ( ! $post || CLV_Products::TYPE !== $post->post_type || ! current_user_can( 'edit_post', $id ) || ! in_array( $post->post_status, array( 'publish', 'draft', 'auto-draft' ), true ) ) ) { return new WP_Error( 'clva_product', 'Esta peça não pode ser editada por aqui.', array( 'status' => 404 ) ); }
+		foreach ( array_unique( array_merge( $data['gallery'], $data['cover'] ? array( $data['cover'] ) : array() ) ) as $image ) {
+			if ( ! wp_attachment_is_image( $image ) ) { return new WP_Error( 'clva_image', 'Selecione imagens válidas na biblioteca.', array( 'status' => 400 ) ); }
+		}
+		foreach ( $data['categories'] as $term ) {
+			if ( ! term_exists( $term, CLV_Products::CATEGORY ) ) { return new WP_Error( 'clva_category', 'Uma das categorias não existe mais. Atualize a página.', array( 'status' => 400 ) ); }
+		}
+		$id = wp_insert_post( wp_slash( array( 'ID' => $id, 'post_type' => CLV_Products::TYPE, 'post_title' => $title, 'post_content' => wp_kses_post( $data['description'] ), 'post_status' => $data['status'] ) ), true );
+		if ( is_wp_error( $id ) ) { return $id; }
+		foreach ( array( 'code', 'size', 'color' ) as $key ) { update_post_meta( $id, '_clv_' . $key, wp_slash( sanitize_text_field( $data[ $key ] ) ) ); }
+		if ( '' === $data['price'] ) { delete_post_meta( $id, '_clv_price' ); } else { update_post_meta( $id, '_clv_price', number_format( (float) str_replace( ',', '.', $data['price'] ), 2, '.', '' ) ); }
+		update_post_meta( $id, '_clv_active', $data['active'] ? '1' : '0' );
+		update_post_meta( $id, '_clv_gallery', array_values( array_unique( $data['gallery'] ) ) );
+		if ( $data['cover'] ) { update_post_meta( $id, '_thumbnail_id', $data['cover'] ); } else { delete_post_meta( $id, '_thumbnail_id' ); }
+		$result = wp_set_object_terms( $id, array_map( 'intval', $data['categories'] ), CLV_Products::CATEGORY );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'id' => $id, 'message' => 'Peça salva com sucesso.', 'edit_url' => self::url( 'clv-products', array( 'edit' => $id ) ) ) );
+	}
+
+	public static function product_state( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'operation' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'operation' => array( 'type' => 'string', 'enum' => array( 'trash', 'restore', 'activate', 'deactivate' ) ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$post = get_post( $data['id'] );
+		if ( ! $post || CLV_Products::TYPE !== $post->post_type || ! current_user_can( 'edit_post', $post->ID ) ) { return new WP_Error( 'clva_product', 'Peça não encontrada.', array( 'status' => 404 ) ); }
+		$operation = $data['operation'];
+		if ( 'restore' === $operation && 'trash' !== $post->post_status || 'restore' !== $operation && 'trash' === $post->post_status ) { return new WP_Error( 'clva_state', 'A situação da peça mudou. Atualize a lista.', array( 'status' => 409 ) ); }
+		if ( 'trash' === $operation ) {
+			if ( ! defined( 'EMPTY_TRASH_DAYS' ) || EMPTY_TRASH_DAYS < 1 ) { return new WP_Error( 'clva_trash', 'A lixeira está desativada no WordPress. Nenhuma peça foi excluída.', array( 'status' => 409 ) ); }
+			if ( ! current_user_can( 'delete_post', $post->ID ) || ! wp_trash_post( $post->ID ) ) { return new WP_Error( 'clva_trash', 'Não foi possível mover a peça para a lixeira.', array( 'status' => 500 ) ); }
+		} elseif ( 'restore' === $operation ) {
+			if ( ! wp_untrash_post( $post->ID ) ) { return new WP_Error( 'clva_restore', 'Não foi possível restaurar a peça.', array( 'status' => 500 ) ); }
+		} else { update_post_meta( $post->ID, '_clv_active', 'activate' === $operation ? '1' : '0' ); }
+		return rest_ensure_response( array( 'message' => array( 'trash' => 'Peça movida para a lixeira.', 'restore' => 'Peça restaurada como rascunho.', 'activate' => 'Peça ativada no catálogo.', 'deactivate' => 'Peça desativada no catálogo.' )[ $operation ] ) );
+	}
+
+	public static function day( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'date' ), 'properties' => array( 'date' => array( 'type' => 'string', 'maxLength' => 10 ), 'except' => array( 'type' => 'integer', 'minimum' => 0, 'default' => 0 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		return rest_ensure_response( CLV_Booking::staff_day( $data['date'], $data['except'] ?? 0 ) );
+	}
+
+	public static function save_visit( $request ) {
+		$text = function ( $max ) { return array( 'type' => 'string', 'maxLength' => $max ); };
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'name', 'phone', 'email', 'source', 'event_type', 'event_date', 'event_place', 'notes', 'date', 'time', 'products', 'force' ), 'properties' => array(
+			'name' => $text( 190 ), 'phone' => $text( 40 ), 'email' => $text( 190 ), 'source' => $text( 40 ), 'event_type' => $text( 40 ), 'event_date' => $text( 10 ), 'event_place' => $text( 190 ), 'notes' => $text( 1000 ), 'date' => $text( 10 ), 'time' => $text( 5 ), 'force' => array( 'type' => 'boolean' ),
+			'products' => array( 'type' => 'array', 'maxItems' => 50, 'items' => array( 'type' => 'integer', 'minimum' => 1 ) ),
+		) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$id = CLV_Booking::schedule( $data );
+		if ( is_wp_error( $id ) ) { return $id; }
+		return rest_ensure_response( array( 'message' => 'Visita agendada e confirmada.', 'redirect' => self::url( 'clv-appointments', array( 'view' => $id ) ) ) );
+	}
+
+	public static function reschedule( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'date', 'time', 'force' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'date' => array( 'type' => 'string', 'maxLength' => 10 ), 'time' => array( 'type' => 'string', 'maxLength' => 5 ), 'force' => array( 'type' => 'boolean' ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$result = CLV_Booking::reschedule( $data['id'], $data['date'], $data['time'], $data['force'] );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'message' => 'Visita remarcada e confirmada.', 'redirect' => self::url( 'clv-appointments', array( 'view' => $data['id'] ) ) ) );
+	}
+
+	public static function save_result( $request ) {
+		$text = function ( $max ) { return array( 'type' => 'string', 'maxLength' => $max ); };
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'outcome', 'reason', 'notes', 'event_date', 'items' ), 'properties' => array(
+			'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'outcome' => $text( 20 ), 'reason' => $text( 40 ), 'notes' => $text( 500 ), 'event_date' => $text( 10 ),
+			'items' => array( 'type' => 'array', 'maxItems' => 30, 'items' => array( 'type' => 'object', 'required' => array( 'product', 'name', 'kind', 'amount' ), 'properties' => array( 'product' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => $text( 190 ), 'kind' => $text( 20 ), 'amount' => $text( 20 ) ) ) ),
+		) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$result = CLV_Deals::save( $data );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'message' => 'Resultado da visita salvo.', 'redirect' => self::url( 'clv-appointments', array( 'view' => $data['id'] ) ) ) );
+	}
+
+	public static function appointment_status( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'status' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 1 ), 'status' => array( 'type' => 'string', 'enum' => array_keys( CLV_Appointments::statuses() ) ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$result = CLV_Booking::set_status( $data['id'], $data['status'] );
+		if ( is_wp_error( $result ) ) { return $result; }
+		return rest_ensure_response( array( 'message' => array( 'confirmed' => 'Visita confirmada.', 'completed' => 'Visita concluída.', 'missed' => 'Registrado: a cliente não compareceu.', 'cancelled' => 'Visita cancelada. O horário voltou a ficar livre.', 'pending' => 'Visita reaberta como pendente.' )[ $data['status'] ] ) );
+	}
+
+	public static function save_category( $request ) {
+		$data = self::input( $request, array( 'type' => 'object', 'required' => array( 'id', 'name' ), 'properties' => array( 'id' => array( 'type' => 'integer', 'minimum' => 0 ), 'name' => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 100 ) ) ) );
+		if ( is_wp_error( $data ) ) { return $data; }
+		$name = sanitize_text_field( $data['name'] );
+		if ( '' === $name ) { return new WP_Error( 'clva_name', 'Informe o nome da categoria.', array( 'status' => 400 ) ); }
+		$result = $data['id'] ? wp_update_term( $data['id'], CLV_Products::CATEGORY, array( 'name' => $name ) ) : wp_insert_term( $name, CLV_Products::CATEGORY );
+		if ( is_wp_error( $result ) ) { return new WP_Error( 'clva_category', $result->get_error_message(), array( 'status' => 400 ) ); }
+		return rest_ensure_response( array( 'id' => (int) $result['term_id'], 'message' => 'Categoria salva com sucesso.', 'redirect' => self::url( 'clv-categories' ) ) );
+	}
+
+	public static function save_settings( $request ) {
+		require_once ABSPATH . 'wp-admin/includes/template.php';
+		$data = $request->get_json_params();
+		global $wp_settings_errors;
+		// Removed controls retain their existing values; an omitted field is not zero.
+		if ( is_array( $data ) ) {
+			$current = CLV_Settings::get();
+			foreach ( array( 'duration', 'interval', 'capacity' ) as $key ) {
+				if ( ! array_key_exists( $key, $data ) ) { $data[ $key ] = $current[ $key ]; }
+			}
+		}
+		$previous = $wp_settings_errors ?? array();
+		$wp_settings_errors = array();
+		$clean = CLV_Settings::sanitize( $data );
+		$errors = get_settings_errors( 'clv_settings' );
+		$wp_settings_errors = $previous;
+		if ( $errors ) { return new WP_Error( 'clva_settings', $errors[0]['message'], array( 'status' => 400 ) ); }
+		update_option( 'clv_settings', $clean, false );
+		return rest_ensure_response( array( 'message' => 'Configurações salvas com sucesso.' ) );
+	}
+}

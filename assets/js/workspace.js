@@ -150,6 +150,7 @@
       event.preventDefault();
       if (form.dataset.busy) return;
       const kind = form.dataset.save;
+      form.dispatchEvent(new Event('clva-collect'));
       const data = new FormData(form);
       const value = (name) => String(data.get(name) ?? '');
       const numbers = (name) => data.getAll(name).map(Number).filter(Number.isSafeInteger);
@@ -160,7 +161,7 @@
         cover: Number(value('clv[cover]') || 0), gallery: value('clv[gallery]').split(',').filter(Boolean).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0), categories: numbers('categories[]'),
       };
       if (kind === 'category') payload = { id: Number(value('id')), name: value('name') };
-      if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates'), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), accent: value('accent'), rental_before: value('rental_before'), rental_after: value('rental_after') };
+      if (kind === 'settings') payload = { hours: readHours(form), blocked_dates: value('blocked_dates').split(',').filter(Boolean), notify: data.has('notify'), notify_email: value('notify_email'), notify_client: data.has('notify_client'), rental_before: value('rental_before'), rental_after: value('rental_after') };
       if (kind === 'rental') payload = {
         ...Object.fromEntries(['name', 'phone', 'event_date', 'starts_on', 'ends_on', 'notes'].map((name) => [name, value(name)])),
         id: Number(value('id')), visit: Number(value('visit')), products: numbers('products[]'),
@@ -178,7 +179,7 @@
           kind: row.querySelector('[data-deal-kind]').value, amount: row.querySelector('[data-deal-amount]').value,
         })) : [],
       };
-      const submit = form.querySelector('[type="submit"]');
+      const submit = event.submitter || form.querySelector('[type="submit"]');
       const original = [...submit.childNodes];
       const errorBox = form.querySelector('.clva-form-error');
       errorBox.hidden = true;
@@ -194,6 +195,7 @@
           result = await send(kind, { ...payload, force: true });
         }
         dirty.delete(form);
+        form.querySelectorAll('[data-unsaved]').forEach((item) => { item.hidden = true; });
         app.querySelectorAll('.clva-toast-error').forEach((item) => item.dispatchEvent(new Event('clva-dismiss')));
         if (result.id) {
           form.elements.namedItem('id').value = result.id;
@@ -309,20 +311,119 @@
     until.addEventListener('change', check);
     check();
   });
-  app.querySelectorAll('[data-accent]').forEach((box) => {
-    const target = box.querySelector('[name="accent"]');
-    const custom = box.querySelector('input[type="color"]');
-    const paint = (color) => {
-      target.value = color;
-      const light = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255).map((part) => (part <= .03928 ? part / 12.92 : ((part + .055) / 1.055) ** 2.4)).reduce((sum, part, index) => sum + part * [.2126, .7152, .0722][index], 0);
-      app.style.setProperty('--p', color);
-      app.style.setProperty('--on', 1.05 / (light + .05) >= 3 ? '#ffffff' : '#191b20');
-      box.querySelectorAll('[data-color]').forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.color === color)));
-      custom.parentElement.classList.toggle('is-on', !box.querySelector(`[data-color="${color}"]`));
-      dirty.add(box.closest('form'));
+  const markUnsaved = (box) => {
+    box.querySelector('[data-unsaved]').hidden = false;
+    dirty.add(box.closest('form'));
+  };
+  const entry = (box, title, detail, label, remove) => {
+    const item = box.querySelector('[data-row]').content.firstElementChild.cloneNode(true);
+    item.querySelector('strong').textContent = title;
+    item.querySelector('small').textContent = detail;
+    const button = item.querySelector('button');
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.addEventListener('click', remove);
+    return item;
+  };
+  app.querySelectorAll('[data-closed-days]').forEach((box) => {
+    const form = box.closest('form');
+    const target = box.querySelector('[name="blocked_dates"]');
+    const [from, until] = [box.querySelector('[data-from]'), box.querySelector('[data-until]')];
+    const { today } = box.dataset;
+    const days = new Set(target.value.split(',').filter(Boolean));
+    const at = (day) => new Date(`${day}T12:00:00Z`);
+    const next = (day, count = 1) => { const date = at(day); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10); };
+    const write = (day, options) => at(day).toLocaleDateString('pt-BR', { ...options, timeZone: 'UTC' });
+    const full = (day) => write(day, { day: 'numeric', month: 'long', year: 'numeric' });
+    const describe = ([first, last]) => {
+      if (first === last) return full(first);
+      if (first.slice(0, 7) === last.slice(0, 7)) return `${Number(first.slice(8))} a ${full(last)}`;
+      return `${first.slice(0, 4) === last.slice(0, 4) ? write(first, { day: 'numeric', month: 'long' }) : full(first)} a ${full(last)}`;
     };
-    box.querySelectorAll('[data-color]').forEach((item) => item.addEventListener('click', () => { custom.value = item.dataset.color; paint(item.dataset.color); }));
-    custom.addEventListener('input', () => paint(custom.value));
+    const draw = () => {
+      const groups = [];
+      const ordered = [...days].sort();
+      ordered.filter((day) => day >= today).forEach((day) => {
+        const group = groups[groups.length - 1];
+        if (group && next(group[1]) === day) { group[1] = day; group[2] += 1; } else groups.push([day, day, 1]);
+      });
+      target.value = ordered.join(',');
+      box.querySelector('[data-list]').replaceChildren(...groups.map((group) => {
+        const title = describe(group);
+        return entry(box, title, group[2] > 1 ? `${group[2]} dias` : write(group[0], { weekday: 'long' }), `Desbloquear ${title}`, () => {
+          for (let day = group[0]; day <= group[1]; day = next(day)) days.delete(day);
+          draw();
+          markUnsaved(box);
+          from.focus();
+        });
+      }));
+      box.querySelector('[data-empty]').hidden = groups.length > 0;
+    };
+    const limits = () => {
+      until.disabled = !from.value;
+      if (!from.value || until.value && until.value < from.value) until.value = '';
+      until.min = from.value;
+      until.max = from.value ? next(from.value, 366) : '';
+    };
+    const add = () => {
+      if (!from.value || !from.checkValidity() || !until.checkValidity()) return false;
+      const last = until.value || from.value;
+      for (let day = from.value; day <= last; day = next(day)) days.add(day);
+      from.value = '';
+      limits();
+      draw();
+      markUnsaved(box);
+      return true;
+    };
+    from.min = today;
+    from.max = next(today, 1096);
+    from.addEventListener('change', limits);
+    box.querySelector('[data-add]').addEventListener('click', () => {
+      if (!add() && from.reportValidity() && until.reportValidity()) from.focus();
+    });
+    form.addEventListener('clva-collect', add);
+    draw();
+  });
+  app.querySelectorAll('[data-recipients]').forEach((box) => {
+    const form = box.closest('form');
+    const target = box.querySelector('[name="notify_email"]');
+    const input = box.querySelector('#clva-new-email');
+    const enabled = box.querySelector('[name="notify"]');
+    const split = (text) => text.split(/[\s,;]+/).filter(Boolean);
+    let emails = split(target.value);
+    const merged = () => split(input.value).reduce((list, email) => (list.some((item) => item.toLowerCase() === email.toLowerCase()) ? list : [...list, email]), emails);
+    const draw = () => {
+      target.value = emails.join(', ');
+      box.querySelector('[data-list]').replaceChildren(...emails.map((email) => entry(box, email, '', `Remover ${email}`, () => {
+        emails = emails.filter((item) => item !== email);
+        draw();
+        markUnsaved(box);
+        input.focus();
+      })));
+      box.querySelector('[data-empty]').hidden = emails.length > 0;
+      box.querySelector('[data-add-row]').hidden = emails.length >= 5;
+      box.querySelector('[data-full]').hidden = emails.length < 5;
+    };
+    const toggle = () => {
+      box.querySelector('[data-when-on]').hidden = !enabled.checked;
+      input.disabled = !enabled.checked;
+    };
+    const validate = () => input.setCustomValidity(split(input.value).some((email) => !/^[^@]+@[^@]+\.[^@.]{2,}$/.test(email)) ? 'Confira o e-mail. Exemplo: nome@exemplo.com' : merged().length > 5 ? 'Dá para avisar até 5 e-mails.' : '');
+    const add = () => {
+      if (input.disabled || !input.value.trim() || !input.checkValidity()) return;
+      emails = merged();
+      input.value = '';
+      draw();
+      markUnsaved(box);
+    };
+    const press = () => { if (input.reportValidity()) add(); input.focus(); };
+    input.addEventListener('input', validate);
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); press(); } });
+    box.querySelector('[data-add]').addEventListener('click', press);
+    enabled.addEventListener('change', toggle);
+    form.addEventListener('clva-collect', add);
+    draw();
+    toggle();
   });
   const showDay = (row, open, second) => {
     row.querySelector('[data-open]').checked = open;

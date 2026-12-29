@@ -9,24 +9,11 @@ final class CLV_Settings {
 	}
 
 	public static function defaults() {
-		return array( 'weekdays' => array( 1, 2, 3, 4, 5 ), 'opens' => '09:00', 'closes' => '18:00', 'hours' => array(), 'duration' => 60, 'interval' => 15, 'capacity' => 1, 'blocked_dates' => array(), 'notify' => false, 'notify_email' => '', 'notify_client' => false, 'accent' => '#23262d', 'rental_before' => 3, 'rental_after' => 3 );
+		return array( 'weekdays' => array( 1, 2, 3, 4, 5 ), 'opens' => '09:00', 'closes' => '18:00', 'hours' => array(), 'duration' => 60, 'interval' => 15, 'capacity' => 1, 'blocked_dates' => array(), 'notify' => false, 'notify_email' => '', 'notify_client' => false, 'rental_before' => 3, 'rental_after' => 3 );
 	}
 
 	public static function get() {
 		return wp_parse_args( (array) get_option( 'clv_settings', array() ), self::defaults() );
-	}
-
-	public static function accents() {
-		return array( '#23262d' => 'Grafite', '#66314a' => 'Vinho', '#2557d6' => 'Azul', '#14595c' => 'Petróleo', '#1f7a4d' => 'Verde', '#d9480f' => 'Laranja', '#c2316b' => 'Rosa', '#6a3fb5' => 'Roxo' );
-	}
-
-	public static function on_accent( $hex ) {
-		$light = 0;
-		foreach ( array( 1 => .2126, 3 => .7152, 5 => .0722 ) as $at => $weight ) {
-			$value = hexdec( substr( $hex, $at, 2 ) ) / 255;
-			$light += $weight * ( $value <= .03928 ? $value / 12.92 : pow( ( $value + .055 ) / 1.055, 2.4 ) );
-		}
-		return 1.05 / ( $light + .05 ) >= 3 ? '#ffffff' : '#191b20';
 	}
 
 	public static function hours( $settings ) {
@@ -56,14 +43,6 @@ final class CLV_Settings {
 			$out[] = $day;
 		}
 		return $out;
-	}
-
-	/** Storage remains ISO; the administrative interface uses day-month-year. */
-	public static function display_blocked_dates( $dates ) {
-		return implode( "\n", array_map( function ( $date ) {
-			$parsed = DateTimeImmutable::createFromFormat( '!Y-m-d', $date );
-			return $parsed && $parsed->format( 'Y-m-d' ) === $date ? $parsed->format( 'd-m-Y' ) : '';
-		}, $dates ) );
 	}
 
 	/** Validate the entire configuration; preserve previous values on any error. */
@@ -158,16 +137,10 @@ final class CLV_Settings {
 		$emails = is_string( $email ) ? array_values( array_filter( array_map( 'trim', explode( ',', $email ) ) ) ) : array( '' );
 		$out['notify_email'] = implode( ', ', $emails );
 		if ( count( $emails ) > 5 || array_filter( $emails, function ( $item ) { return ! filter_var( $item, FILTER_VALIDATE_EMAIL ); } ) ) {
-			add_settings_error( 'clv_settings', 'notify_email', 'Nada foi alterado. Confira os e-mails que recebem os agendamentos: até 5, separados por vírgula.' );
+			add_settings_error( 'clv_settings', 'notify_email', 'Nada foi alterado. Confira quem recebe o aviso: até 5 e-mails válidos.' );
 			return $old;
 		}
 		$out['notify_client'] = array_key_exists( 'notify_client', $input ) ? (bool) $input['notify_client'] : $old['notify_client'];
-		$accent = array_key_exists( 'accent', $input ) ? $input['accent'] : $old['accent'];
-		if ( ! is_string( $accent ) || ! preg_match( '/^#[0-9a-f]{6}$/iD', $accent ) ) {
-			add_settings_error( 'clv_settings', 'accent', 'Nada foi alterado. Escolha uma cor válida para o painel.' );
-			return $old;
-		}
-		$out['accent'] = strtolower( $accent );
 		foreach ( array( 'rental_before', 'rental_after' ) as $key ) {
 			$value = array_key_exists( $key, $input ) ? $input[ $key ] : $old[ $key ];
 			$value = is_scalar( $value ) ? filter_var( $value, FILTER_VALIDATE_INT ) : false;
@@ -178,7 +151,7 @@ final class CLV_Settings {
 			$out[ $key ] = $value;
 		}
 		if ( ! $valid ) {
-			add_settings_error( 'clv_settings', 'invalid', 'Nada foi alterado. Confira os dias e horários de atendimento e informe datas reais no formato DD-MM-AAAA. O expediente deve comportar a duração padrão do atendimento.' );
+			add_settings_error( 'clv_settings', 'invalid', 'Nada foi alterado. Confira os horários de atendimento e os dias em que a loja não abre.' );
 			return $old;
 		}
 		return $out;

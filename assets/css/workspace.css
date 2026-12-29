@@ -12,6 +12,7 @@
   --line-2: #d5d8df;
   --danger: #b42323;
   --r: 16px;
+  --rb: 6px;
   --ease: cubic-bezier(.22, .61, .36, 1);
 }
 html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
@@ -40,14 +41,14 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-app :is(button, input, select, textarea) { font-family: inherit; letter-spacing: normal; }
 .clva-app :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--p-ink); outline-offset: 2px; box-shadow: none; }
 .clva-icon { flex: none; width: 18px; height: 18px; vertical-align: middle; }
-.clva-skip { position: fixed; left: 20px; top: -100px; z-index: 99999; padding: 12px 18px; border-radius: 99px; background: var(--ink); color: #fff !important; }
+.clva-skip { position: fixed; left: 20px; top: -100px; z-index: 99999; padding: 12px 18px; border-radius: var(--rb); background: var(--ink); color: #fff !important; }
 .clva-skip:focus { top: 12px; }
 
 .clva-side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; flex-direction: column; width: min(86vw, 288px); padding: 12px; background: var(--side); color: rgb(255 255 255 / .78); overflow: hidden auto; transform: translateX(-102%); transition: transform .35s var(--ease), width .3s var(--ease); }
 .is-menu-open .clva-side { transform: none; }
 .clva-side-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; margin-bottom: 8px; padding-left: 14px; }
 .clva-brand img { display: block; width: 142px; height: auto; }
-.clva-side-toggle { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: none; color: rgb(255 255 255 / .6); cursor: pointer; transition: background-color .2s, color .2s; }
+.clva-side-toggle { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rb); background: none; color: rgb(255 255 255 / .6); cursor: pointer; transition: background-color .2s, color .2s; }
 .clva-side-toggle:hover { background: rgb(255 255 255 / .1); color: #fff; }
 .clva-side-toggle .clva-icon:last-child { display: none; }
 .clva-side-group { height: 32px; padding: 14px 14px 0; color: rgb(255 255 255 / .46); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
@@ -62,14 +63,14 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-me > div { flex: 1; min-width: 0; overflow: hidden; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .clva-me div a { display: block; color: rgb(255 255 255 / .6); font-size: 12px; font-weight: 400; }
 .clva-me div a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.clva-out { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; transition: background-color .2s; }
+.clva-out { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: var(--rb); transition: background-color .2s; }
 .clva-out:hover { background: rgb(255 255 255 / .14); color: #fff; }
 .clva-scrim { position: fixed; inset: 0; z-index: 35; background: rgb(18 20 24 / .5); opacity: 0; pointer-events: none; transition: opacity .3s; }
 .is-menu-open .clva-scrim { opacity: 1; pointer-events: auto; }
 
 .clva-main-wrap { display: flex; flex-direction: column; min-height: 100vh; transition: margin-left .3s var(--ease); }
 .clva-top { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 2340px; margin: 0 auto; padding: 14px 16px 0; }
-.clva-round { display: grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; background: var(--card); color: var(--ink); cursor: pointer; }
+.clva-round { display: grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line-2); border-radius: var(--rb); background: var(--card); color: var(--ink); cursor: pointer; }
 .clva-find { position: relative; flex: 1; max-width: 460px; margin: 0; }
 .clva-find > .clva-icon { position: absolute; left: 16px; top: 12px; z-index: 1; color: var(--muted); }
 .clva-app .clva-find input[type="search"] { min-height: 42px; padding: 0 16px 0 44px; border-radius: 99px; }
@@ -96,7 +97,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-bottom: 14px; }
 .clva-action-bar-end { justify-content: flex-end; }
 
-.clva-app :is(.clva-button, .clv-admin .button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: auto; min-height: 40px; padding: 0 18px; border: 1px solid var(--p-down); border-radius: 99px; background: linear-gradient(var(--p-up), var(--p) 55%, var(--p-down)); color: var(--on); font-size: 14px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 1px 2px rgb(18 20 24 / .16); transition: filter .2s, box-shadow .2s, transform .15s var(--ease), background-color .2s, border-color .2s, color .2s; }
+.clva-app :is(.clva-button, .clv-admin .button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: auto; min-height: 40px; padding: 0 18px; border: 1px solid var(--p-down); border-radius: var(--rb); background: linear-gradient(var(--p-up), var(--p) 55%, var(--p-down)); color: var(--on); font-size: 14px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 1px 2px rgb(18 20 24 / .16); transition: filter .2s, box-shadow .2s, transform .15s var(--ease), background-color .2s, border-color .2s, color .2s; }
 .clva-app .clva-button .clva-icon { width: 17px; height: 17px; transition: transform .25s var(--ease); }
 .clva-app a.clva-button:hover, .clva-app button.clva-button:hover { color: var(--on); filter: brightness(1.14); box-shadow: inset 0 1px 0 rgb(255 255 255 / .38), 0 4px 10px -3px color-mix(in oklab, var(--p) 55%, transparent); transform: translateY(-1px); }
 .clva-app :is(a, button).clva-button:active { filter: brightness(.96); box-shadow: inset 0 2px 4px rgb(0 0 0 / .24); transform: none; }
@@ -112,7 +113,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-app :is(.clva-text-link, .clva-text-button, .clv-admin .button-link):hover { color: var(--p-ink); text-decoration: underline; text-underline-offset: 4px; }
 .clva-app .clva-text-link .clva-icon { width: 16px; height: 16px; }
 .clva-app .clva-text-danger, .clva-app .clva-text-danger:hover { color: var(--danger); }
-.clva-app .clva-table .clva-row-actions :is(.clva-text-link, .clva-text-button) { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--card); font-size: 13px; transition: background-color .2s, border-color .2s; }
+.clva-app .clva-table .clva-row-actions :is(.clva-text-link, .clva-text-button) { min-height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--rb); background: var(--card); font-size: 13px; transition: background-color .2s, border-color .2s; }
 .clva-app .clva-table .clva-row-actions :is(.clva-text-link, .clva-text-button):hover { border-color: var(--p-ink); background: var(--p-soft); text-decoration: none; }
 .clva-app .clva-table .clva-row-actions .clva-text-danger:hover { border-color: var(--danger); background: #fdf1f1; color: var(--danger); }
 
@@ -137,8 +138,8 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-visit-won { background: #1c6b43; color: #fff; }
 .clva-visit-deciding { background: #e6eefb; color: #274d8f; }
 .clva-visit-cancelled { background: #fde9e9; color: #a01c1c; }
-.clva-seg { display: inline-flex; max-width: 100%; padding: 3px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
-.clva-seg :is(a, button) { display: grid; place-items: center; flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .2s, color .2s; }
+.clva-seg { display: inline-flex; max-width: 100%; padding: 3px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
+.clva-seg :is(a, button) { display: grid; place-items: center; flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: var(--rb); background: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .2s, color .2s; }
 .clva-seg :is(a, button):hover { background: var(--soft); color: var(--ink); }
 .clva-seg :is([aria-current], [aria-pressed="true"]), .clva-seg :is([aria-current], [aria-pressed="true"]):hover { background: var(--p); color: var(--on); }
 
@@ -193,12 +194,12 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-cal { padding: 0 16px 12px; }
 .clva-cal-h { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px; color: var(--ink); font-weight: 500; }
 .clva-cal-h div { display: flex; gap: 6px; }
-.clva-cal-h button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; transition: background-color .2s, border-color .2s; }
+.clva-cal-h button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-2); border-radius: var(--rb); background: none; color: var(--ink); cursor: pointer; transition: background-color .2s, border-color .2s; }
 .clva-cal-h button:hover:enabled { border-color: var(--p-ink); background: var(--p-soft); }
 .clva-cal-h button:disabled { opacity: .35; cursor: default; }
 .clva-days-grid { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
 .clva-days-grid span { color: var(--muted); font-size: 12px; line-height: 28px; }
-.clva-days-grid button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color .2s; }
+.clva-days-grid button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rb); background: none; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color .2s; }
 .clva-days-grid button:hover { background: var(--p-soft); }
 .clva-days-grid .is-off { color: var(--faint); }
 .clva-days-grid .is-today { box-shadow: inset 0 0 0 1.5px var(--p); }
@@ -272,12 +273,12 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .clva-panel-heading > :is(.clva-text-link, .clva-text-button) { flex: none; }
 .clva-two-col, .clva-editor-grid, .clva-category-grid { display: grid; gap: 14px; align-items: start; }
-.clva-tabs { display: flex; gap: 2px; max-width: 100%; padding: 3px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
-.clva-tabs a { flex: none; padding: 6px 14px; border-radius: 99px; color: var(--muted); font-weight: 500; white-space: nowrap; transition: background-color .2s, color .2s; }
+.clva-tabs { display: flex; gap: 2px; max-width: 100%; padding: 3px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--card); overflow-x: auto; scrollbar-width: none; }
+.clva-tabs a { flex: none; padding: 6px 14px; border-radius: var(--rb); color: var(--muted); font-weight: 500; white-space: nowrap; transition: background-color .2s, color .2s; }
 .clva-tabs a:hover { background: var(--soft); color: var(--ink); }
 .clva-tabs a[aria-current] { background: var(--p); color: var(--on); }
 .clva-tabs a span { margin-left: 4px; opacity: .72; font-variant-numeric: tabular-nums; }
-.clva-filter { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; padding: 6px 14px; border-radius: 99px; background: var(--p-soft); color: var(--p-ink) !important; font-weight: 500; }
+.clva-filter { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; padding: 6px 14px; border-radius: var(--rb); background: var(--p-soft); color: var(--p-ink) !important; font-weight: 500; }
 .clva-table-panel { padding: 0; overflow: hidden; }
 .clva-table-panel > .clva-panel-heading { margin: 0; padding: 18px 20px 14px; }
 .clva-table-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; }
@@ -307,7 +308,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-app .clva-empty .clva-icon { width: 28px; height: 28px; margin-bottom: 10px; color: var(--faint); }
 .clva-empty h3 { color: var(--ink); font-weight: 600; }
 .clva-pagination { display: flex; justify-content: center; gap: 6px; padding: 14px; border-top: 1px solid var(--line); }
-.clva-pagination > * { display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 12px; border-radius: 99px; font-weight: 500; }
+.clva-pagination > * { display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 12px; border-radius: var(--rb); font-weight: 500; }
 .clva-pagination a:hover { background: var(--soft); }
 .clva-pagination .current { background: var(--p); color: var(--on); }
 .clva-details > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -354,16 +355,26 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-hours + .clva-text-button { margin-top: 10px; }
 .clva-app :is(.clva-hours-row, [data-copy-hours]).clva-text-button, .clva-app .clva-hours-row .clva-text-button { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-2); }
 .clva-list-note { margin: 0 0 14px; }
-.clva-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
-.clva-colors :is(button, label) { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; transition: border-color .2s, background-color .2s; }
-.clva-colors :is(button, label):hover { border-color: var(--faint); background: #fafbfc; }
-.clva-colors :is([aria-pressed="true"], .is-on) { border-color: var(--p-ink); box-shadow: inset 0 0 0 1px var(--p-ink); }
-.clva-colors i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
-.clva-app .clva-colors input[type="color"] { width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.clva-colors input::-webkit-color-swatch-wrapper { padding: 0; }
-.clva-colors input::-webkit-color-swatch { border: 0; border-radius: 50%; }
-.clva-color-try { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); }
-.clva-app .clva-color-try .clva-button { cursor: default; }
+.clva-settings { display: grid; grid-template-columns: minmax(0, 1fr); }
+.clva-add-days { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 12px; }
+.clva-add-days .clva-field { margin: 0; }
+.clva-add-days label small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.clva-app .clva-add-days input:disabled { border-color: var(--line); background: var(--bg); color: var(--faint); }
+.clva-app .clva-add-days .clva-button { grid-column: 1 / -1; min-height: 42px; }
+.clva-recipients { padding: 0 0 18px; }
+.clva-recipients > label { color: var(--ink); font-weight: 500; }
+.clva-add-email { display: flex; gap: 8px; margin-top: 10px; }
+.clva-app .clva-add-email input { flex: 1; width: 0; }
+.clva-entries:not(:empty) { margin-top: 10px; }
+.clva-entries li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--line); }
+.clva-recipients .clva-entries li:first-child { border-top: 0; }
+.clva-entries strong { display: block; color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.clva-entries small { display: block; color: var(--muted); font-size: 13px; }
+.clva-entries small:empty { display: none; }
+.clva-remove { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--rb); background: none; color: var(--muted); cursor: pointer; transition: background-color .2s, color .2s; }
+.clva-remove:hover { background: #fdf1f1; color: var(--danger); }
+.clva-unsaved { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 12px; color: #8a4b08; font-size: 13px; }
+.clva-app .clva-unsaved .clva-text-button { font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
 .clva-app .clv-admin .clv-media { margin: 0; padding: 0 0 16px; border: 0; background: none; }
 .clva-app .clv-media + .clv-media { padding: 16px 0 0; border-top: 1px solid var(--line); }
 .clva-app .clv-media h4 { margin: 0 0 10px; color: var(--ink); font-weight: 500; }
@@ -377,7 +388,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-toast-symbol { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2f8557; font-size: 12px; }
 .clva-toast-error .clva-toast-symbol { background: #c43d3d; }
 .clva-toast p { color: #c9cdd5; overflow-wrap: anywhere; }
-.clva-toast-close { width: 32px; height: 32px; margin: -5px 0; border: 0; border-radius: 50%; background: none; color: #c9cdd5; font-size: 20px; cursor: pointer; }
+.clva-toast-close { width: 32px; height: 32px; margin: -5px 0; border: 0; border-radius: var(--rb); background: none; color: #c9cdd5; font-size: 20px; cursor: pointer; }
 .clva-toast-close:hover { background: rgb(255 255 255 / .12); }
 .clva-confirm { width: min(460px, calc(100vw - 32px)); padding: 26px; border: 0; border-radius: 20px; background: var(--card); color: var(--text); }
 .clva-confirm[open] { animation: clva-in .3s var(--ease); }
@@ -394,7 +405,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .clva-choice label { position: relative; }
 .clva-app .clva-choice input { position: absolute; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.clva-choice span { display: grid; place-items: center; min-height: 48px; padding: 6px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--ink); font-weight: 500; text-align: center; transition: background-color .2s, border-color .2s, color .2s; }
+.clva-choice span { display: grid; place-items: center; min-height: 48px; padding: 6px; border: 1px solid var(--line-2); border-radius: var(--rb); color: var(--ink); font-weight: 500; text-align: center; transition: background-color .2s, border-color .2s, color .2s; }
 .clva-choice input:hover + span { border-color: var(--p-ink); background: var(--p-soft); }
 .clva-choice input:checked + span { border-color: var(--p); background: var(--p); color: var(--on); }
 .clva-choice input:focus-visible + span { outline: 2px solid var(--p-ink); outline-offset: 2px; }
@@ -459,8 +470,8 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-two-col { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
   .clva-editor-grid { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
   .clva-category-grid { grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); }
-  [data-save="settings"] .clva-two-col { display: block; columns: 2; column-gap: 14px; }
-  [data-save="settings"] .clva-panel { break-inside: avoid; }
+  .clva-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 0 14px; }
+  .clva-settings > :first-child { grid-row: 1 / 3; }
 }
 @media (min-width: 1280px) {
   .clva-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -498,7 +509,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-c-clicks .clva-hbars i { grid-column: 1 / -1; grid-row: 2; }
   .clva-funnel li { padding: 12px 0; }
   .clva-data :is(th, td) { padding-top: 14px; padding-bottom: 14px; }
-  [data-save="settings"] .clva-two-col { columns: 3; }
+  .clva-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 1099px) {
   .clva-top-site span { display: none; }
@@ -506,6 +517,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 }
 @media (max-width: 759px) {
   .clva-panel { padding: 16px; }
+  .clva-add-days { grid-template-columns: minmax(0, 1fr); }
   .clva-table-panel { padding: 0; }
   .clva-table-tools { flex-wrap: wrap; padding: 14px 16px; }
   .clva-period { width: 100%; }

@@ -2,7 +2,8 @@
 <form class="clva-form" data-save="settings">
 	<div class="clva-action-bar clva-action-bar-end"><button class="clva-button" type="submit"><?php echo self::icon( 'check' ); ?> Salvar configurações</button></div>
 	<div class="clva-form-error" role="alert" hidden></div>
-	<div class="clva-two-col">
+	<div class="clva-settings">
+		<div>
 		<section class="clva-panel">
 			<div class="clva-panel-heading"><h2>Dias e horários</h2></div>
 			<p class="clva-help clva-hours-help">Desligue os dias em que a loja não atende. Use o segundo período quando houver pausa.</p>
@@ -22,12 +23,6 @@
 			<button class="clva-text-button" type="button" data-copy-hours>Copiar segunda para terça a sexta</button>
 		</section>
 		<section class="clva-panel">
-			<div class="clva-panel-heading"><h2>Aviso por e-mail</h2></div>
-			<div class="clva-field"><label for="clva-notify-email">E-mails que recebem os agendamentos</label><input type="text" inputmode="email" id="clva-notify-email" name="notify_email" maxlength="500" value="<?php echo esc_attr( $s['notify_email'] ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>" aria-describedby="clva-notify-help"><p class="clva-help" id="clva-notify-help">Até 5 endereços, separados por vírgula.</p></div>
-			<div class="clva-switch-row"><div><strong id="clva-notify-label">Avisar a loja a cada novo agendamento</strong><small>Chega com os dados da cliente e as peças escolhidas. O envio usa o WP Mail SMTP.</small></div><input class="clva-switch" type="checkbox" name="notify" value="1" aria-labelledby="clva-notify-label" <?php checked( $s['notify'] ); ?>></div>
-			<div class="clva-switch-row"><div><strong id="clva-client-label">Enviar e-mails para a cliente</strong><small>Pedido recebido, visita confirmada e visita cancelada. Só quando ela informa o e-mail no agendamento.</small></div><input class="clva-switch" type="checkbox" name="notify_client" value="1" aria-labelledby="clva-client-label" <?php checked( $s['notify_client'] ); ?>></div>
-		</section>
-		<section class="clva-panel">
 			<div class="clva-panel-heading"><div><h2>Reservas</h2><p>Dias em que a peça fica bloqueada além da data do evento.</p></div></div>
 			<div class="clva-field-grid">
 				<div class="clva-field"><label for="clva-rental-before">Dias antes</label><input required type="number" min="0" max="60" step="1" id="clva-rental-before" name="rental_before" value="<?php echo esc_attr( $s['rental_before'] ); ?>"><p class="clva-help">Ajustes e retirada.</p></div>
@@ -35,15 +30,39 @@
 			</div>
 			<p class="clva-help">Vale para as próximas reservas. Dá para mudar as datas em cada uma.</p>
 		</section>
-		<section class="clva-panel" data-accent>
-			<div class="clva-panel-heading"><div><h2>Cor do painel</h2><p>Aparece nos botões, nos destaques e nos gráficos. Não muda o site.</p></div></div>
-			<input type="hidden" name="accent" value="<?php echo esc_attr( $s['accent'] ); ?>">
-			<div class="clva-colors"><?php foreach ( CLV_Settings::accents() as $color => $name ) : ?><button type="button" data-color="<?php echo esc_attr( $color ); ?>" style="--c:<?php echo esc_attr( $color ); ?>" aria-pressed="<?php echo $color === $s['accent'] ? 'true' : 'false'; ?>"><i></i><?php echo esc_html( $name ); ?></button><?php endforeach; ?><label class="<?php echo isset( CLV_Settings::accents()[ $s['accent'] ] ) ? '' : 'is-on'; ?>"><input type="color" value="<?php echo esc_attr( $s['accent'] ); ?>">Outra cor</label></div>
-			<div class="clva-color-try"><span>Como fica:</span><span class="clva-button" aria-hidden="true"><?php echo self::icon( 'check' ); ?> Confirmar</span><span class="clva-button clva-button-outline" aria-hidden="true">Remarcar</span></div>
+		</div>
+		<div>
+		<section class="clva-panel" data-closed-days data-today="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>">
+			<div class="clva-panel-heading"><div><h2>Dias em que a loja não abre</h2><p>Feriados, férias ou folgas. Nesses dias, ninguém consegue marcar visita pelo site.</p></div></div>
+			<input type="hidden" name="blocked_dates" value="<?php echo esc_attr( implode( ',', $s['blocked_dates'] ) ); ?>">
+			<div class="clva-add-days">
+				<div class="clva-field"><label for="clva-day-from">Dia</label><input type="date" id="clva-day-from" data-from></div>
+				<div class="clva-field"><label for="clva-day-until">Até <small>(se for mais de um)</small></label><input type="date" id="clva-day-until" data-until disabled></div>
+				<button class="clva-button clva-button-outline" type="button" data-add>Bloquear</button>
+			</div>
+			<p class="clva-unsaved" data-unsaved hidden>Falta salvar para valer. <button class="clva-text-button" type="submit">Salvar agora</button></p>
+			<ul class="clva-entries" data-list aria-label="Dias bloqueados"></ul>
+			<p class="clva-help" data-empty hidden>Nenhum dia bloqueado.</p>
+			<p class="clva-help">Visitas que já estavam marcadas continuam na agenda.</p>
+			<template data-row><li><div><strong></strong><small></small></div><button class="clva-remove" type="button"><?php echo self::icon( 'x' ); ?></button></li></template>
 		</section>
-		<section class="clva-panel">
-			<div class="clva-panel-heading"><h2>Datas bloqueadas</h2></div>
-			<div class="clva-field"><label for="clva-dates">Uma data por linha</label><textarea rows="6" id="clva-dates" name="blocked_dates" placeholder="25-12-2026&#10;01-01-2027" aria-describedby="clva-dates-help"><?php echo esc_textarea( CLV_Settings::display_blocked_dates( $s['blocked_dates'] ) ); ?></textarea><p class="clva-help" id="clva-dates-help">Use DD-MM-AAAA. Para bloquear um período, inclua cada dia.</p></div>
+		</div>
+		<div>
+		<section class="clva-panel" data-recipients>
+			<div class="clva-panel-heading"><h2>Avisos por e-mail</h2></div>
+			<div class="clva-switch-row"><div><strong id="clva-notify-label">Avisar a loja quando alguém marcar visita</strong><small>O e-mail chega com os dados da cliente e as peças que ela escolheu.</small></div><input class="clva-switch" type="checkbox" name="notify" value="1" aria-labelledby="clva-notify-label" <?php checked( $s['notify'] ); ?>></div>
+			<div class="clva-recipients" data-when-on>
+				<input type="hidden" name="notify_email" value="<?php echo esc_attr( $s['notify_email'] ); ?>">
+				<label for="clva-new-email">Quem recebe o aviso</label>
+				<ul class="clva-entries" data-list aria-label="E-mails que recebem o aviso"></ul>
+				<p class="clva-help" data-empty hidden>Por enquanto, o aviso vai para <?php echo esc_html( get_option( 'admin_email' ) ); ?>. Adicione um e-mail para trocar.</p>
+				<div class="clva-add-email" data-add-row><input type="text" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" id="clva-new-email" placeholder="nome@exemplo.com"><button class="clva-button clva-button-outline" type="button" data-add>Adicionar</button></div>
+				<p class="clva-help" data-full hidden>Dá para avisar até 5 e-mails. Remova um para colocar outro.</p>
+				<p class="clva-unsaved" data-unsaved hidden>Falta salvar para valer. <button class="clva-text-button" type="submit">Salvar agora</button></p>
+				<template data-row><li><div><strong></strong><small></small></div><button class="clva-remove" type="button"><?php echo self::icon( 'x' ); ?></button></li></template>
+			</div>
+			<div class="clva-switch-row"><div><strong id="clva-client-label">Avisar a cliente sobre a visita dela</strong><small>Ela recebe um e-mail quando faz o pedido e quando a visita é confirmada, remarcada ou cancelada. Só funciona se ela tiver informado o e-mail.</small></div><input class="clva-switch" type="checkbox" name="notify_client" value="1" aria-labelledby="clva-client-label" <?php checked( $s['notify_client'] ); ?>></div>
 		</section>
+		</div>
 	</div>
 </form>

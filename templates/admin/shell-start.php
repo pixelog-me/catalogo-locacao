@@ -4,7 +4,6 @@ $me = wp_get_current_user();
 $my_name = $me->first_name ?: $me->display_name;
 $waiting = CLV_Appointments::pending_count();
 $catalog = self::catalog_url();
-$accent = CLV_Settings::get()['accent'];
 $menu = array(
 	'' => array( 'clv' => array( 'home', 'Início' ) ),
 	'Agenda' => array( 'clv-appointments' => array( 'calendar', 'Agendamentos' ), 'clv-rentals' => array( 'calendar-check', 'Reservas' ) ),
@@ -12,7 +11,7 @@ $menu = array(
 	'Gestão' => array( 'clv-stats' => array( 'chart-no-axes-combined', 'Estatísticas' ), 'clv-settings' => array( 'settings', 'Configurações' ) ),
 );
 ?>
-<div class="clva-app" style="--p:<?php echo esc_attr( $accent ); ?>;--on:<?php echo esc_attr( CLV_Settings::on_accent( $accent ) ); ?>" data-api="<?php echo esc_url( rest_url( CLV_Catalog::API . '/admin/' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wp_rest' ) ); ?>">
+<div class="clva-app" data-api="<?php echo esc_url( rest_url( CLV_Catalog::API . '/admin/' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wp_rest' ) ); ?>">
 	<script>try{if(localStorage.getItem('clva-side')==='mini')document.currentScript.parentElement.classList.add('is-mini')}catch(e){}</script>
 	<a class="clva-skip" href="#clva-main">Pular para o conteúdo</a>
 	<div class="clva-scrim" data-scrim></div>

@@ -6,6 +6,9 @@
 - Datas que se cruzam são recusadas, e a visita avisa quando a peça já está comprometida.
 - Página Reservas, com retirada, devolução e aviso de atraso.
 - Perfil Equipe da loja: acessa só o painel, sem o restante do WordPress.
+- Dias em que a loja não abre: escolha um dia ou um período no calendário e veja tudo em lista.
+- E-mails de aviso adicionados um a um, com textos mais simples.
+- Botões com cantos de 6px. A escolha de cor do painel saiu.
 
 ## 0.12.0
 

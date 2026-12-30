@@ -117,7 +117,8 @@ final class CLV_Workspace {
 	}
 
 	public static function stats() {
-		$period = isset( $_GET['periodo'] ) && is_string( $_GET['periodo'] ) && isset( CLV_Stats::periods()[ $_GET['periodo'] ] ) ? $_GET['periodo'] : '30';
+		$period = CLV_Stats::period( $_GET['periodo'] ?? '' );
+		$view = isset( $_GET['ver'] ) && is_string( $_GET['ver'] ) && isset( CLV_Stats::views()[ $_GET['ver'] ] ) ? $_GET['ver'] : 'resumo';
 		self::start( 'clv-stats', 'Estatísticas', '' );
 		$report = CLV_Stats::report( $period );
 		include CLV_PATH . 'templates/admin/stats.php';
@@ -279,8 +280,13 @@ final class CLV_Workspace {
 			$period = $choice( 'period', array_keys( CLV_Appointments::periods() ), 'upcoming' );
 			$search = isset( $_GET['q'] ) && is_string( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
 			$page = isset( $_GET['paged'] ) && is_scalar( $_GET['paged'] ) ? absint( $_GET['paged'] ) : 1;
-			$result = CLV_Appointments::search( $status, $period, $search, $page );
-			$desk = CLV_Appointments::desk();
+			$figure = null;
+			if ( isset( $_GET['numeros'] ) ) {
+				$figure_args = array( 'numeros' => sanitize_key( is_string( $_GET['numeros'] ) ? $_GET['numeros'] : '' ), 'periodo' => CLV_Stats::period( $_GET['periodo'] ?? '' ), 'origem' => '-' === ( $_GET['origem'] ?? '' ) ? '-' : CLV_Tracking::source( $_GET['origem'] ?? '' ), 'campanha' => CLV_Tracking::campaign( wp_unslash( $_GET['campanha'] ?? '' ) ) );
+				$figure = CLV_Stats::group( $figure_args['numeros'], $figure_args['periodo'], $figure_args['origem'], $figure_args['campanha'] );
+			}
+			$result = $figure ? CLV_Appointments::search( 'all', 'all', '', $page, $figure['where'] ) : CLV_Appointments::search( $status, $period, $search, $page );
+			$desk = $figure ? array() : CLV_Appointments::desk();
 			include CLV_PATH . 'templates/admin/appointments.php';
 		}
 		self::end();

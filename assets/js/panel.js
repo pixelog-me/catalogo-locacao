@@ -131,16 +131,29 @@
     document.addEventListener('pointerover', point);
     document.addEventListener('focusin', point);
     window.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
-    const table = find('[data-sortable] tbody');
-    const all = find('[data-show-all]');
+  }
+
+  const table = document.querySelector('[data-sortable] tbody');
+  if (table) {
+    const all = document.querySelector('[data-show-all]');
     let open = !all;
-    const limit = () => [...table.rows].forEach((row, index) => { row.hidden = !open && index >= 10; });
+    const limit = () => [...table.rows].forEach((row, index) => { row.hidden = !open && (index >= 10 || 'still' in row.dataset); });
     document.querySelectorAll('[data-sort]').forEach((button) => button.addEventListener('click', () => {
       const field = button.dataset.sort;
-      table.append(...[...table.rows].sort((a, b) => Number(b.dataset[field]) - Number(a.dataset[field])));
+      table.append(...[...table.rows].sort((a, b) => Number('still' in a.dataset) - Number('still' in b.dataset) || Number(b.dataset[field]) - Number(a.dataset[field])));
       document.querySelectorAll('[data-sortable] th[aria-sort]').forEach((head) => head.setAttribute('aria-sort', head.contains(button) ? 'descending' : 'none'));
       limit();
     }));
     all?.addEventListener('click', () => { open = true; limit(); all.remove(); });
   }
+
+  document.querySelector('[data-show-rest]')?.addEventListener('click', (event) => {
+    event.currentTarget.parentElement.querySelectorAll('[data-short] > [hidden]').forEach((item) => { item.hidden = false; });
+    event.currentTarget.remove();
+  });
+
+  document.querySelectorAll('[data-cut]').forEach((button) => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-cut]').forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+    document.querySelectorAll('[data-cut-panel]').forEach((panel) => { panel.hidden = panel.dataset.cutPanel !== button.dataset.cut; });
+  }));
 })();

@@ -113,7 +113,7 @@ final class CLV_Appointments {
 	}
 
 	/** Filtered page of visits, plus totals per status for the same period and search. */
-	public static function search( $status, $period, $search, $page ) {
+	public static function search( $status, $period, $search, $page, $only = '' ) {
 		global $wpdb;
 		$table = $wpdb->prefix . 'clv_appointments';
 		$where = array( '1 = 1' );
@@ -129,6 +129,7 @@ final class CLV_Appointments {
 			$matches = $wpdb->prepare( '(customer_name LIKE %s OR customer_phone LIKE %s OR customer_email LIKE %s)', $like, $like, $like );
 			$where[] = $matches;
 		}
+		if ( '' !== $only ) { $where[] = $only; }
 		$conditions = implode( ' AND ', $where ); // Every part above is prepared.
 		$counts = array_fill_keys( array_keys( self::statuses() ), 0 );
 		foreach ( $wpdb->get_results( "SELECT status, COUNT(*) AS total FROM $table WHERE $conditions GROUP BY status" ) as $row ) { $counts[ $row->status ] = (int) $row->total; }

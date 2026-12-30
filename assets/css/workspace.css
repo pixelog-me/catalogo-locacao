@@ -210,7 +210,32 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-key::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--p); }
 
 .clva-stats { display: grid; gap: 14px; }
-.clva-stats .clva-head { margin-bottom: 6px; }
+@keyframes clva-soft { from { opacity: 0; translate: 0 6px; filter: blur(3px); } }
+.clva-app .clva-when-form select { width: auto; min-width: 200px; }
+.clva-figure-name { color: var(--muted); }
+.clva-figure-name b { margin-right: 6px; color: var(--ink); font-size: 16px; }
+.clva-story { padding: 20px; }
+.clva-story p { max-width: 90ch; color: var(--text); font-size: 17px; line-height: 1.55; letter-spacing: -.01em; }
+.clva-story b { color: var(--ink); }
+.clva-app .clva-num { color: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; transition: text-decoration-color .2s; }
+.clva-app .clva-num:hover { text-decoration-color: currentColor; }
+.clva-app .clva-figures .clva-no-value { color: var(--on); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.clva-app .clva-tips .clva-text-link { margin-top: 4px; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-2); }
+.clva-app .clva-card-note { padding: 0 20px 18px; color: var(--muted); font-size: 13px; }
+.clva-data + .clva-card-note, .clva-table-scroll + .clva-card-note { padding-top: 14px; }
+.clva-app .clva-stats .clva-photo { width: 40px; height: 52px; }
+.clva-app [data-cut-panel] { animation: clva-soft .3s var(--ease); }
+.clva-app .clva-stats .is-child td:first-child { padding-left: 40px; }
+.clva-stats [data-cuts] .clva-card-h { flex-wrap: wrap; }
+.clva-stats [id] { scroll-margin-top: 20px; }
+.clva-season { display: flex; gap: 10px; height: 210px; padding: 6px 20px 20px; }
+.clva-season a { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; border-radius: var(--rb); }
+.clva-season i { display: block; flex: none; width: 100%; height: calc((100% - 51px) * var(--v)); max-width: 64px; min-height: 3px; border-radius: 6px 6px 0 0; background: color-mix(in oklab, var(--p) 20%, #fff); transition: background-color .2s; }
+.clva-season .is-top i { background: var(--p); }
+.clva-season a:hover i { background: var(--p-bar); }
+.clva-season b { color: var(--ink); font-size: 13px; line-height: 18px; }
+.clva-season span { padding: 0 4px; color: var(--muted); font-size: 13px; }
+.clva-season [aria-current] span { color: var(--ink); font-weight: 600; }
 .clva-figures > div { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
 .clva-figures dt { display: flex; align-items: center; gap: 10px; font-weight: 500; }
 .clva-figures dt .clva-ico { width: 36px; height: 36px; border-radius: 10px; }
@@ -250,7 +275,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
 .clva-data :is(th, td) { padding: 10px 12px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .clva-data th { border-top: 0; color: var(--muted); font-size: 13px; font-weight: 500; }
 .clva-data :is(th, td):first-child { padding-left: 20px; text-align: left; }
-.clva-data :is(th, td):last-child { padding-right: 20px; text-align: left; }
+.clva-data :is(th, td):last-child { padding-right: 20px; }
 .clva-data th button { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; cursor: pointer; }
 .clva-data th button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .clva-data th[aria-sort="descending"] button { color: var(--ink); font-weight: 600; }
@@ -734,9 +759,7 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .clva-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .clva-stats > * { grid-column: 1 / -1; }
-  .clva-stats > :is(.clva-c-funnel, .clva-c-origins, .clva-c-reasons, .clva-c-clicks) { grid-column: auto; }
-  .clva-c-pieces { order: 1; }
-  .clva-since { order: 2; }
+  .clva-stats > .clva-half { grid-column: auto; }
   .clva-two-col { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
   .clva-editor-grid { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
   .clva-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 0 14px; }
@@ -767,16 +790,6 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-links a { padding: 14px; }
   .clva-week { min-height: 250px; padding: 10px 24px 24px; }
   .clva-days-grid button { width: 46px; height: 46px; }
-  .clva-stats { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .clva-stats > .clva-chart { grid-column: span 7; }
-  .clva-stats > .clva-c-funnel { grid-column: span 5; }
-  .clva-stats > .clva-c-pieces { grid-column: 1 / 9; grid-row: 5 / 7; order: 0; }
-  .clva-stats > :is(.clva-c-origins, .clva-c-reasons) { grid-column: 9 / -1; }
-  .clva-stats > .clva-c-clicks { grid-column: 1 / -1; }
-  .clva-stats:not(:has(.clva-tips)) > .clva-c-pieces { grid-row: 4 / 6; }
-  .clva-c-clicks .clva-hbars { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 40px; }
-  .clva-c-clicks .clva-hbars li:not(.clva-none) { grid-template-columns: 1fr auto; gap: 8px; }
-  .clva-c-clicks .clva-hbars i { grid-column: 1 / -1; grid-row: 2; }
   .clva-funnel li { padding: 12px 0; }
   .clva-data :is(th, td) { padding-top: 14px; padding-bottom: 14px; }
   .clva-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -852,6 +865,26 @@ html.wp-toolbar:has(body.clva-workspace) { padding-top: 0; }
   .clva-figures dt .clva-ico { display: none; }
   .clva-figures dd { font-size: 22px; }
   .clva-seg :is(a, button) { padding: 0 10px; }
+  .clva-action-bar:has(.clva-when-form) .clva-when-form { flex: 1; }
+  .clva-app .clva-when-form select { width: 100%; min-width: 0; }
+  .clva-story { padding: 16px; }
+  .clva-story p { font-size: 16px; }
+  .clva-season { gap: 4px; padding: 6px 14px 16px; }
+  .clva-season span { padding: 0; font-size: 12px; }
+  .clva-data, .clva-data tbody { display: block; }
+  .clva-data thead { display: none; }
+  .clva-data tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; padding: 14px 16px; border-top: 1px solid var(--line); }
+  .clva-app .clva-data td, .clva-app .clva-data td:is(:first-child, :last-child) { padding: 0; border: 0; text-align: left; white-space: normal; }
+  .clva-app .clva-data td:first-child { grid-column: 1 / -1; color: var(--ink); font-weight: 600; }
+  .clva-app .clva-data .is-child td:first-child { padding-left: 14px; }
+  .clva-data tr:has(td:nth-child(5):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .clva-data td small { font-weight: 400; }
+  .clva-data td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .clva-data.clva-sortable thead { display: block; overflow-x: auto; scrollbar-width: none; }
+  .clva-data.clva-sortable thead tr { display: flex; gap: 18px; padding: 10px 16px; }
+  .clva-data.clva-sortable thead th { padding: 0; }
+  .clva-data.clva-sortable thead th:first-child { display: none; }
+  .clva-app .clva-tips article { align-items: flex-start; }
   .clva-plot { min-height: 180px; margin: 14px 14px 0 46px; }
   .clva-grid span { text-indent: -34px; }
   .clva-x { margin: 8px 14px 10px 46px; }

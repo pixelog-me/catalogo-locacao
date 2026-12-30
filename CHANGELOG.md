@@ -1,5 +1,16 @@
 # Novidades
 
+## 0.20.0
+
+- Estatísticas em três partes: Resumo, Clientes e Peças.
+- Resumo do período em frases, com o que mudou em relação ao período anterior.
+- Escolha de este mês, mês passado ou qualquer outro mês.
+- Do site até o fechamento acompanhando sempre as mesmas clientes, e como terminaram as visitas: fechou, decidindo, não fechou, faltou ou cancelou.
+- Origens e campanhas com pedidos, visitas, fechamentos e valor.
+- Peças mais alugadas, peças paradas e meses mais cheios.
+- O que mais fecha por categoria, cor e tamanho.
+- Números que abrem a lista de visitas e aviso de fechamento sem valor.
+
 ## 0.19.0
 
 - Cor da peça com bolinha, igual ao filtro do site, e com opção de criar cores novas escolhendo o tom.

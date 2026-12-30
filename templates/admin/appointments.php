@@ -10,7 +10,14 @@ $cards = array(
 	'overdue' => array( 'Falta dizer como foi', $link( array( 'status' => 'overdue', 'q' => '' ) ) ),
 );
 $active = array_filter( wp_list_pluck( $desk, 'total' ) );
+if ( $figure ) {
+	$back = self::url( 'clv-stats', array( 'periodo' => $figure_args['periodo'], 'ver' => in_array( $figure_args['numeros'], array( 'fechamentos', 'sem-valor', 'realizadas' ), true ) && ! $figure_args['origem'] && ! $figure_args['campanha'] ? 'resumo' : 'clientes' ) );
+	$link = function () use ( $figure_args ) { return self::url( 'clv-appointments', array_map( 'rawurlencode', array_filter( $figure_args ) ) ); };
+}
 ?>
+<?php if ( $figure ) : ?>
+<div class="clva-action-bar"><p class="clva-figure-name"><b><?php echo esc_html( $figure['title'] ); ?></b> <span><?php echo esc_html( $figure['name'] . ' · ' . CLV_Stats::plural( $result['counts']['all'], 'visita', 'visitas' ) ); ?></span></p><a class="clva-button clva-button-outline" href="<?php echo esc_url( $back ); ?>"><?php echo self::icon( 'chevron-left' ); ?> Voltar para Estatísticas</a></div>
+<?php else : ?>
 <div class="clva-action-bar"><?php self::visit_views( 'list' ); ?><a class="clva-button" href="<?php echo esc_url( self::url( 'clv-appointments', array( 'new' => 1 ) ) ); ?>"><?php echo self::icon( 'plus' ); ?> Nova visita</a></div>
 <?php if ( $active ) : ?>
 <div class="clva-today">
@@ -35,14 +42,15 @@ $active = array_filter( wp_list_pluck( $desk, 'total' ) );
 	<?php endforeach; ?>
 </nav>
 <?php if ( 'overdue' === $status ) : ?><p class="clva-help clva-list-note">Visitas que já passaram e estão sem resultado. Diga o que aconteceu em cada uma.</p><?php elseif ( 'deciding' === $status ) : ?><p class="clva-help clva-list-note">Clientes que vieram e ainda não decidiram. Bom momento para retomar o contato.</p><?php endif; ?>
+<?php endif; ?>
 <section class="clva-panel clva-table-panel">
-	<form method="get" class="clva-table-tools">
+	<?php if ( ! $figure ) : ?><form method="get" class="clva-table-tools">
 		<input type="hidden" name="page" value="clv-appointments"><input type="hidden" name="status" value="<?php echo esc_attr( $status ); ?>">
 		<div class="clva-search"><label class="screen-reader-text" for="clva-search">Pesquisar visitas</label><input type="search" id="clva-search" name="q" value="<?php echo esc_attr( $search ); ?>" placeholder="Nome, telefone ou e-mail"><button class="clva-button clva-button-outline" type="submit">Buscar</button></div>
 		<div class="clva-period" <?php if ( in_array( $status, array( 'overdue', 'deciding' ), true ) ) : ?>hidden<?php endif; ?>><label class="screen-reader-text" for="clva-period">Período</label><select id="clva-period" name="period" data-submit-on-change><?php foreach ( CLV_Appointments::periods() as $value => $label ) : ?><option value="<?php echo esc_attr( $value ); ?>" <?php selected( $period, $value ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?></select></div>
-	</form>
+	</form><?php endif; ?>
 	<?php if ( ! $result['visits'] ) : ?>
-		<div class="clva-empty"><?php echo self::icon( 'calendar' ); ?><h3>Nenhuma visita aqui</h3><?php if ( '' !== $search || 'upcoming' === $period ) : ?><p><?php echo '' !== $search ? 'Tente outra busca.' : 'Mostrando só as próximas. Mude o período para ver as anteriores.'; ?></p><?php endif; ?></div>
+		<div class="clva-empty"><?php echo self::icon( 'calendar' ); ?><h3>Nenhuma visita aqui</h3><?php if ( ! $figure && ( '' !== $search || 'upcoming' === $period ) ) : ?><p><?php echo '' !== $search ? 'Tente outra busca.' : 'Mostrando só as próximas. Mude o período para ver as anteriores.'; ?></p><?php endif; ?></div>
 	<?php else : ?>
 	<div class="clva-table-scroll"><table class="clva-table clva-rentals"><thead><tr><th>Cliente</th><th>Visita</th><th>Evento</th><th>Situação</th><th><span class="screen-reader-text">Ações</span></th></tr></thead><tbody>
 		<?php foreach ( $result['visits'] as $visit ) : $names = $result['products'][ $visit->id ] ?? array(); $start = CLV_Booking::local( $visit->starts_at ); $badge = CLV_Appointments::badge( $visit ); ?>
